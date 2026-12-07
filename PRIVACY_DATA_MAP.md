@@ -15,3 +15,7 @@
 ## User controls to implement
 
 External AI consent, microphone consent, transcript retention, project export/deletion, account deletion and guest-to-account transfer approval. An acknowledgement or queued request is not a completed deletion/export. Legal policy text and operator identity require owner review before publication.
+
+## Milestone 2 update
+
+The earlier table describes the foundation. Guest text, decisions, answers, snapshots and language preferences now persist in IndexedDB until erased or evicted. Project identifiers appear in local request URLs. Export and clipboard copies leave browser storage at user direction. No external processing is connected.

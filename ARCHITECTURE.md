@@ -52,3 +52,7 @@ Read-only review of Markloom README, architecture, API contract, CI, security, p
 - [Vercel function limits](https://vercel.com/docs/functions/limitations): request bodies and function duration are bounded; keep document upload direct-to-private-storage or otherwise bounded.
 
 Provider model access, ephemeral-token limits, current SDK behavior, regional availability, pricing, privacy terms, and actual target-language quality remain to be verified before implementing or advertising those integrations.
+
+## Implemented in Milestone 2
+
+The earlier service diagram remains a target. App Router serves public sections and a client workspace. src/lib/project.ts defines local snapshots, comparison, export and IndexedDB transactions. Each write checks the stored revision inside the transaction. A stale tab must reload. No background sync or transfer occurs. Both perspectives use one project. Original text and answers are append-only in the UI. Local proposals can be revised, resetting decisions. Voice loads on demand. Only /api/health is a server API.

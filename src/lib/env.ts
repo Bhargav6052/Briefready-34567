@@ -17,4 +17,3 @@ export function readServerEnvironment() {
 export function readPublicEnvironment() {
   return publicEnvironment.parse(process.env);
 }
-

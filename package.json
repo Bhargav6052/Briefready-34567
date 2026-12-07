@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:browser": "node scripts/browser.mjs"
   },
   "dependencies": {
     "next": "16.5.0",
@@ -29,7 +30,7 @@
     "eslint": "10.14.0",
     "typescript": "5.9.3",
     "typescript-eslint": "8.74.0",
-    "vitest": "4.0.8"
+    "vitest": "4.0.8",
+    "playwright": "1.62.1"
   }
 }
-

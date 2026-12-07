@@ -54,3 +54,7 @@ Request includes `sourceId`, an explicitly selected `mode`, and a bounded contex
 ## Version and approval rules
 
 Every proposal includes `baseVersionId`; a stale version returns 409 with the current version identifier. An accepted change creates a new immutable snapshot and approval rows in a single transaction. Client confirmation and developer feasibility use distinct approval records and permissions. Rejection preserves proposal and reason in history.
+
+## Milestone 2
+
+Guest operations are local IndexedDB actions. No additional HTTP product endpoints shipped.

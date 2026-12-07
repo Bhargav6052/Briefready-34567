@@ -19,3 +19,7 @@ The controlling milestone order and product scope live in `BUILD_SPEC.md`. The i
 - Markloom methodology reviewed read-only. Current product and provider credentials were not accessed.
 - Architecture/schema/API/design docs are drafted. Supabase project, Gemini account/model, Voice provider, email, billing and hosting are not configured.
 - Foundation implementation is in progress; acceptance criteria will be updated when checks finish.
+
+## Current review point
+
+Milestone 2 frontend delivered for review. Earlier status entries are historical. Next is dedicated database, authorization and account integration.

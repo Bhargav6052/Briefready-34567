@@ -13,3 +13,7 @@ This document records the initial design and does not claim a security audit.
 ## Current checks
 
 No security tests or external service configuration have run in Milestone 1. RLS, auth, upload security, provider handling and deletion behavior remain design requirements only.
+
+## Milestone 2
+
+Browser storage is a single local trust boundary. React renders project content as text. Local role switches provide no authorization. Keep provider access disabled until server controls exist.

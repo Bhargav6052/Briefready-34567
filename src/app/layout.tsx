@@ -1,16 +1,39 @@
-import type { Metadata } from "next";
 import "./globals.css";
-
-export const metadata: Metadata = {
+import { Header, Brand } from "./ui";
+export const metadata = {
   title: "BriefReady — Clear before you build",
-  description: "A foundation for clearer project discovery and scope decisions.",
+  description: "Turn client requests into evidence-backed project briefs.",
 };
-
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <Link className="skip" href="#main">
+          Skip to content
+        </Link>
+        <Header />
+        <main id="main" tabIndex={-1}>
+          {children}
+        </main>
+        <footer>
+          <Brand />
+          {[
+            "Projects",
+            "Settings",
+            "Help",
+            "Contact",
+            "Privacy",
+            "Terms",
+            "Register",
+          ].map((n) => (
+            <a key={n} href={"/" + n.toLowerCase()}>
+              {n}
+            </a>
+          ))}
+        </footer>
+      </body>
     </html>
   );
 }
 
+import Link from "next/link";

@@ -3,7 +3,7 @@
 ## Product and stage
 - Product: BriefReady. Tagline: “Clear before you build.”
 - Preserve the requirements and owner boundaries in `BUILD_SPEC.md`.
-- Current approved work boundary: Milestone 1 only. Do not begin public-site, workspace, account, AI, voice, collaboration, deployment, or production functionality until the owner reviews this foundation.
+- Milestone 2 frontend is authorized. Stop for review before Milestone 3. Keep guest interactions local and distinguish unavailable integrations.
 
 ## Product invariants
 - User-confirmed intent and developer feasibility approval are separate decisions.
@@ -24,7 +24,7 @@
 - Read the relevant docs before changing architecture or schema. Update them with code changes.
 - Add tests for implemented behavior and run relevant checks when requested by the task. Never claim a check you did not run.
 - Do not install services, create paid resources, publish, deploy, or apply destructive infrastructure changes without owner authorization.
-- Keep Milestone 1 work reviewable; stop at its boundary.
+- Keep Milestone 2 work reviewable; stop at its boundary.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

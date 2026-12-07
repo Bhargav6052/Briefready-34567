@@ -1,0 +1,39 @@
+:root {
+  color-scheme: light;
+  --color-paper: #f7f3ed;
+  --color-surface: #fffdfa;
+  --color-ink: #272321;
+  --color-muted: #746b66;
+  --color-line: #ded6cf;
+  --color-brain: #742e45;
+  --color-voice: #69458e;
+  --color-scope: #a34f3d;
+  --color-ready: #80652e;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --radius-control: 0.75rem;
+  --radius-panel: 1.25rem;
+  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+.foundation {
+  display: grid;
+  align-content: center;
+  min-height: 100vh;
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: clamp(2rem, 8vw, 7rem);
+}
+.wordmark { color: var(--color-brain); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.18em; }
+h1 { max-width: 12ch; margin: 1rem 0; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(3rem, 9vw, 6rem); font-weight: 500; line-height: 0.98; }
+.status { color: var(--color-ready); font-weight: 700; }
+.note { max-width: 38rem; color: var(--color-muted); line-height: 1.7; }
+

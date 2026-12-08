@@ -64,7 +64,15 @@ export function impacted(items: Detail["project"]["items"], id: string) {
   }
   return items.filter((i) => i.id !== id && visited.has(i.id));
 }
-export function Alignment({ detail: d, tab }: { detail: Detail; tab: string }) {
+export function Alignment({
+  detail: d,
+  tab,
+  onRecorded,
+}: {
+  detail: Detail;
+  tab: string;
+  onRecorded?: () => void;
+}) {
   const [rows, R] = useState<z.infer<typeof list>["rows"]>([]),
     [msg, M] = useState("Opening records…"),
     [busy, B] = useState(false),
@@ -179,6 +187,7 @@ export function Alignment({ detail: d, tab }: { detail: Detail; tab: string }) {
               );
               form.reset();
               M("Recorded.");
+              onRecorded?.();
             } catch {
               M(
                 "Could not record this entry. Check the requirement and project role.",

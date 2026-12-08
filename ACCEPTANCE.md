@@ -21,3 +21,7 @@
 ## Competitive refinements
 
 Client and developer statements are independently role-gated. Differences in wording prompt discussion. The ledger supports searchable decisions, requirement-linked acceptance criteria, member responsibilities and developer-only estimates. ImpactLens follows explicit cross-requirement links. VisualScope returns a requirement-linked text proposal. The Communication Bridge returns editable drafts.
+
+## Version-linked acceptance verification
+
+A hosted Chrome test linked a measurable criterion to an accepted synthetic requirement, froze it in a ScopeLock snapshot and recorded pass/fail evidence in ReadyCheck. Refresh preserved the failure. A later passing retest preserved both historical results, and missing independent approvals kept the handoff blocked. The live test matrix still needs a successful two-account handoff.

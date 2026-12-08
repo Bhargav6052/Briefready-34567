@@ -1,6 +1,7 @@
 "use client";
 import { LiveVoice } from "./live-voice";
 import { Communication } from "./communication";
+import { Verification } from "./verification";
 import { Alignment } from "./alignment";
 import { useState, useEffect, lazy, Suspense, type FormEvent } from "react";
 import {
@@ -106,7 +107,8 @@ export default function Workspace({ section }: { section: string }) {
     [version, V] = useState(0),
     [other, B] = useState(-1),
     [source, S] = useState(0),
-    [filter, F] = useState("");
+    [filter, F] = useState(""),
+    [criteriaRevision, refreshCriteria] = useState(0);
   const [cloud, C] = useState(false),
     [remote, D] = useState<Detail>(),
     [creation] = useState(() => crypto.randomUUID());
@@ -548,7 +550,7 @@ export default function Workspace({ section }: { section: string }) {
         <div>
           <h2>{t === "ScopeLock" ? "ScopeLock · Project history" : t}</h2>
           {notice}
-          {remote && (
+          {remote && t !== "ReadyCheck" && (
             <Controls d={remote} tab={t} version={version} apply={apply} />
           )}
           {t === "Overview" && (
@@ -1035,20 +1037,41 @@ export default function Workspace({ section }: { section: string }) {
           )}
           {t === "ReadyCheck" && (
             <>
-              {remote && <Alignment detail={remote} tab={t} />}
-              <p>
-                Manual checklist. Categories show whether any accepted item has
-                client confirmation. Applicability and overall readiness need
-                human review.
-              </p>
-              <h3>
-                {blockers(p).length
-                  ? "Not ready for handoff"
-                  : "Recorded checks passed"}
-              </h3>
-              {blockers(p).map((x, i) => (
-                <p key={i}>{x}</p>
-              ))}
+              {remote ? (
+                <>
+                  <Verification detail={remote} key={criteriaRevision} />
+                  <Alignment
+                    detail={remote}
+                    tab={t}
+                    onRecorded={() => refreshCriteria((n) => n + 1)}
+                  />
+                  <details>
+                    <summary>Category review decisions</summary>
+                    <Controls
+                      d={remote}
+                      tab={t}
+                      version={version}
+                      apply={apply}
+                    />
+                  </details>
+                </>
+              ) : (
+                <>
+                  <p>
+                    Manual checklist. Categories show whether any accepted item
+                    has client confirmation. Applicability and overall readiness
+                    need human review.
+                  </p>
+                  <h3>
+                    {blockers(p).length
+                      ? "Not ready for handoff"
+                      : "Recorded checks passed"}
+                  </h3>
+                  {blockers(p).map((x, i) => (
+                    <p key={i}>{x}</p>
+                  ))}
+                </>
+              )}
               <h3>Blockers and next actions</h3>
               {lines(active.filter((x) => x.block))}
               <p>

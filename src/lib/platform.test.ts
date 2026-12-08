@@ -93,6 +93,12 @@ describe.sequential("isolated PostgreSQL with test Auth claims", () => {
       ),
     );
     await db.exec(
+      readFileSync(
+        "supabase/migrations/20261208205647_version_verification.sql",
+        "utf8",
+      ),
+    );
+    await db.exec(
       "grant usage on schema br to authenticated;grant execute on function br.core(text,jsonb) to authenticated;set role authenticated",
     );
   }, 30000);
@@ -354,6 +360,63 @@ describe.sequential("isolated PostgreSQL with test Auth claims", () => {
       save({ ...p, questions: [{ ...p.questions[0], answer: "Shop" }] }),
     ).rejects.toThrow("immutable");
     expect((await get()).project.questions[0].answer).toBe("Blue");
+  });
+  it("freezes measurable criteria and records version-bound verification history", async () => {
+    const p = (await get()).project,
+      requirement = p.items[0].id,
+      version = p.versions.length;
+    const rpc = async (name: string, user: string, op: string, b: object) => {
+      await db.query("select set_config('test.uid',$1,false)", [user]);
+      return (
+        await db.query<{
+          v: {
+            criteria: { criterion: string }[];
+            latest: { outcome: string }[];
+            checks: unknown[];
+            newCriteria: number;
+          };
+        }>("select " + name + "($1,$2) v", [op, JSON.stringify({ id, ...b })])
+      ).rows[0].v;
+    };
+    const criterion = (body: string) =>
+      rpc("public.br_alignment", a, "add", {
+        requirement,
+        kind: "criterion",
+        body,
+      });
+    await criterion("Search returns matching titles");
+    await save({
+      ...p,
+      versions: [...p.versions, { items: p.items, notes: p.notes, date }],
+    });
+    const read = () => rpc("public.br_verification", a, "list", { version });
+    const frozen = await read();
+    expect(frozen.criteria).toHaveLength(1);
+    await criterion("Search returns within two seconds");
+    expect(await read()).toMatchObject({
+      criteria: frozen.criteria,
+      newCriteria: 1,
+    });
+    const record = (user: string, outcome: string) =>
+      rpc("public.br_verification", user, "record", {
+        version,
+        criterion: frozen.criteria[0].criterion,
+        outcome,
+        evidence: "Observable result",
+      });
+    await expect(record(c, "Passed")).rejects.toThrow("denied");
+    await record(a, "Failed");
+    await record(a, "Passed");
+    expect(await read()).toMatchObject({ latest: [{ outcome: "Passed" }] });
+    expect((await read()).checks).toHaveLength(2);
+    await expect(
+      rpc("public.br_verification", a, "record", {
+        version: 0,
+        criterion: frozen.criteria[0].criterion,
+        outcome: "Passed",
+        evidence: "Wrong version",
+      }),
+    ).rejects.toThrow();
   });
   it("rejects expired invitations", async () => {
     const token = await invite("reader");

@@ -1,0 +1,55 @@
+# BriefReady final roadmap
+
+**Product objective**
+Build understanding before you build software. Capture client intent before development, manage expectations as scope changes, and verify agreed deliverables at handoff.
+
+## Milestone order
+
+1. Close the evidence-first client–developer loop in the existing editor. Link testable criteria and verification evidence to immutable scope. Verify identity-bound review, independent approvals, and readiness end to end.
+2. Improve ongoing change management and simplify the account, interview and project experience.
+3. Extend advanced visuals and voice only after the core collaboration acceptance tests pass.
+4. Prepare production controls, deploy to an approved target, and validate with real client–developer pairs.
+
+| Area | Current evidence | Dependencies and remaining work | Acceptance criterion |
+| --- | --- | --- | --- |
+| BriefBrain AI | Verified Gemini 3.5 Flash, exact quotes, prioritized questions, explicit draft import and reload | Carry relevant accepted context into follow-ups, measure extraction quality and preserve provider-independent routing | A guest can create, edit and export an evidence-backed brief without registration. Explicit, unclear, missing and proposed content stay distinguishable |
+| Secure client interviews | Hosted single-use submission, expiry, revocation, replay denial and review import verified | Add adaptive question sets and verify identity-bound review in two actual sessions | A client can answer a scoped interview without an account. Verified approval uses the intended signed-in identity. Links never grant anonymous project access |
+| Alignment Engine | Separate role-gated statements and wording comparison. Hosted developer statement persisted | Capture explicit mismatch resolution, tie decisions to the version under review | Independent interpretations, differences and decisions remain traceable to requirements and agreed scope |
+| Communication Bridge | Synthetic Gemini explanation returned valid structured output | Verify both directions in browser with plain-language drafts and decisions | Technical notes become accessible language, vague feedback becomes actionable questions, and drafts need review |
+| Acceptance criteria | Hosted snapshot freeze, failed check, retest history and refresh verified | Verify the final approved handoff with independent client and developer accounts | A reviewer can trace each measurable check to a specific requirement and version. Later edits cannot change earlier verification |
+| ScopeLock | Immutable history, restoration and separate role approvals tested locally | Live two-account approval, stale approval handling and scope lock evidence | Two eligible people approve the same version independently. Later edits do not silently inherit approvals |
+| ImpactLens | Recorded downstream dependency traversal and developer-only estimates | Display changes against a baseline, explain uncertain impact and verify cycles and exclusions | Reviewers can trace affected requirements and distinguish potential impact from a developer's estimate |
+| Decision Ledger | Searchable recent append-only entries | Add pagination and version filtering | Historical decisions stay accessible with actor, date and affected requirement |
+| Responsibility Matrix | Owner can record assignments to members | Add consolidated current ownership and status for deliverables, content, approval and dependencies | Each obligation has visible ownership and assignment history |
+| ReadyCheck | Version-bound verification and readiness denial verified in hosted Chrome | Verify the positive ready state with two independent approvals | Open critical blockers, missing approvals or unmet checks prevent a ready verdict, with visible reasons |
+| VisualScope | Requirement-linked editable text proposal | Defer persistent visual artifacts and review workflow until the core loop passes | A reviewer can inspect a wireframe, sitemap or journey proposal and trace decisions to requirements |
+| BriefVoice AI | Genuine Gemini 4 Live transport and synthetic English browser conversation verified | Defer advanced work. Validate native microphones and Hindi, Telugu, Tamil, English and mixed language with humans | Optional consented conversation and corrected transcript integrate with evidence. Text fallback remains available |
+| Optional APInex provider | Documentation reviewed, credential-free synthetic request returned 403 | Verify a genuinely no-charge authenticated tier with synthetic content before activation | Explicit opt-in plus privacy and zero-paid routing controls. Direct Gemini remains available |
+| Premium UI/UX | Existing responsive project tabs and browser regressions | Improve layout, terminology, keyboard navigation, contrast and error states as each workflow changes | First-time clients can complete a review on mobile with clear next actions and no extra dashboard |
+| Security and privacy | RLS, private data, signed-in roles, scoped capabilities and hosted advisors | Add durable limits, retention and deletion handling. Review password protections, dependency advisories and audit coverage | No cross-tenant disclosure, unapproved AI sharing, credential exposure or silent evidence changes |
+| Comprehensive testing | Unit, isolated PostgreSQL, production build, Chrome and hosted checks exist | Add independent multi-account and password recovery completion, concurrency tests and accessibility coverage | Passing repeatable tests and synthetic hosted workflows with honest gaps |
+| Production deployment | Local site and dedicated hosted database | Verify destination, deployment credentials, quotas, monitoring, backups and rollback. Require owner authorization for paid changes | HTTPS website passes smoke tests, callbacks, isolation and recovery |
+| Customer validation | No real customer acceptance recorded | Recruit consented client–developer pairs after core tests. Collect usability and alignment feedback | Observe completion of clarification, approval and verification. Record issues and prioritize fixes |
+
+## Workflow references
+
+- [ReqBrief](https://reqbrief.com/how-it-works) informs the interview-to-brief transition.
+- [Content Snare](https://contentsnare.com/) informs open requests and revision follow-up.
+- [Typeform](https://www.typeform.com/) informs focused, low-friction question flow.
+- [HoneyBook](https://www.honeybook.com/) informs continuity from intake to project work.
+- ScopePilot remains an unverified reference. Keep all workflows in BriefReady's existing visual system.
+
+## Per-feature engineering cycle
+
+1. Inspect existing behavior.
+2. Identify the missing outcome.
+3. Plan the smallest compatible change.
+4. Integrate the UI, service and data model as needed.
+5. Run targeted automated tests.
+6. Exercise the real browser workflow.
+7. Debug observed failures.
+8. Verify security and data integrity.
+9. Update the acceptance and test records.
+10. Commit the verified change with available demo evidence.
+
+[Acceptance record](ACCEPTANCE.md) · [Test evidence](TEST_RESULTS.md) · [Limitations](LIMITATIONS.md)

@@ -1,3 +1,12 @@
+# Acceptance update · 9 December 2026
+
+Verified guest paste, genuine Gemini analysis, exact evidence, editable drafts, ranked questions, cloud transfer and reload, interview submission and explicit clarification import. Local rules cover readiness blockers and Markdown handover. Hosted mutual approvals, real-time audio, and public deployment remain open. See TEST_RESULTS.md.
+
+
+---
+
+## Earlier baseline
+
 # BriefReady verification before product refinement · 8 December 2026
 
 The existing Next application supports guest IndexedDB and one account system. Two migrations are live on the designated Tokyo project. Chrome confirmed a real signup email, opened the account and copied a disposable guest draft. No public deployment was verified.

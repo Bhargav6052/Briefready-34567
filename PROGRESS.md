@@ -1,3 +1,3 @@
-# Milestone 3 · Partial
+# BriefReady · Live verification
 
-Implementation commit 5823575 adds authentication integration, private PostgreSQL transactions, project controls and tests. The approved free Mumbai project in Brief read was refused because its owner already has two active free projects. No other project was changed. No credentials were configured. Resume when a free slot or another eligible owner-approved organization is available. Follow README.md, apply both migrations and complete the live tests before accepting this milestone. Stop before the next milestone.
+The existing Tokyo Supabase project is connected. Hosted migration history contains the platform, contract and interview migrations. Guest transfer and refresh, real email confirmation, real Gemini analysis and the hosted interview-to-evidence workflow passed. See TEST_RESULTS.md for exact coverage and LIMITATIONS.md for remaining acceptance work.

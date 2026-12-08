@@ -1,3 +1,16 @@
+# Live verification · 9 December 2026
+
+- Direct Google Gemini **gemini-3.5-flash** returned HTTP 200 with structured requirements and ranked questions. The synthetic Chrome run verified exact source quotations, explicit import and IndexedDB reload. Screenshot in docs/analysis.png.
+- Supabase signup email was delivered and its PKCE confirmation opened the authenticated account. A synthetic guest project was copied and reopened after refresh.
+- Hosted browser test issued an interview link, submitted one answer, found it in the developer review queue, explicitly recorded the exact text as evidence, and found the answer after refresh. Submission created no confirmed requirement. Replay and revoked links were rejected.
+- Hosted PostgreSQL rollback test rejected an expired link under the anonymous role and verified the role cannot select project rows or execute br_command. This checks hosted database authorization independently of the UI.
+- 45 tests, TypeScript, ESLint, production build, guest Chrome regression and dependency audit passed. Audit reported zero known vulnerabilities.
+- Hosted advisors reported nine RLS tables with intentional deny-by-default access, seven unused indexes and a leaked-password protection warning. Full independent account approvals and password reset completion remain unverified.
+
+---
+
+## Earlier baseline
+
 # Milestone 3 verification · 2026-12-08
 
 Before changes, four tests, lint, type checking and the existing Chrome workflow passed. After changes, the frozen installation, TypeScript, ESLint and all 40 Vitest tests passed. A clean independent installation built successfully with Next webpack. The first temporary build omitted workspace install settings. Including them fixed that setup failure. The dependency audit went from seven findings to zero after updating Zod, Vitest and the ESLint minimatch dependency.

@@ -1,4 +1,7 @@
 "use client";
+import { LiveVoice } from "./live-voice";
+import { Communication } from "./communication";
+import { Alignment } from "./alignment";
 import { useState, useEffect, lazy, Suspense, type FormEvent } from "react";
 import {
   transaction,
@@ -725,7 +728,13 @@ export default function Workspace({ section }: { section: string }) {
           )}
           {["BriefBrain", "Requirements"].includes(t) && (
             <>
-              {t === "BriefBrain" && <Brain p={p} save={update} />}
+              {t === "BriefBrain" && (
+                <>
+                  <Brain p={p} save={update} />
+                  <Communication project={p} />
+                </>
+              )}
+              {remote && <Alignment detail={remote} tab={t} />}
               <div className="split">
                 <div>
                   {add}
@@ -864,12 +873,15 @@ export default function Workspace({ section }: { section: string }) {
           )}
           {t === "BriefVoice" && (
             <Suspense fallback="Opening voice panel…">
+              <LiveVoice
+                project={p}
+                language={data.language}
+                save={(text) => update({ sources: [...p.sources, text] })}
+              />
               <Voice project={p} cloud={cloud}>
                 {cloud ? (
                   <Link href="/account">Account preferences</Link>
-                ) : (
-                  pref
-                )}
+                ) : null}
               </Voice>
             </Suspense>
           )}
@@ -955,6 +967,7 @@ export default function Workspace({ section }: { section: string }) {
           )}
           {t === "ScopeLock" && (
             <>
+              {remote && <Alignment detail={remote} tab={t} />}
               <p>
                 Snapshots preserve notes and requirements. Review changes and
                 record each perspective in{" "}
@@ -1022,6 +1035,7 @@ export default function Workspace({ section }: { section: string }) {
           )}
           {t === "ReadyCheck" && (
             <>
+              {remote && <Alignment detail={remote} tab={t} />}
               <p>
                 Manual checklist. Categories show whether any accepted item has
                 client confirmation. Applicability and overall readiness need

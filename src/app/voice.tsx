@@ -3,27 +3,19 @@ export default function Voice({
   project: p,
   cloud = false,
   children,
-  state = "Offline",
 }: {
   project: Project;
   cloud?: boolean;
   children: React.ReactNode;
-  state?: "Offline" | "Listening" | "Thinking" | "Speaking" | "Paused";
 }) {
   return (
     <>
       <div className="voice">
-        <div className="orb" data-state={state} />
-        <h2>{state}</h2>Voice service unavailable. Microphone off. No audio is
-        captured.
+        <div className="orb" data-state="Offline" />
+        <h2>Conversation history</h2>
       </div>
       {children}
       <div className="row">
-        {["Microphone", "Pause", "Resume", "End conversation"].map((x) => (
-          <button disabled key={x}>
-            {x}
-          </button>
-        ))}
         <a
           href={
             "/workspace?" +
@@ -36,7 +28,7 @@ export default function Voice({
           Switch to text →
         </a>
       </div>
-      <h3>Live transcript</h3>No voice messages. Text history is in Discovery.
+
       <details>
         <summary>Text conversation history</summary>
         {p.questions.length ? (

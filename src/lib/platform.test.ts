@@ -72,7 +72,7 @@ describe.sequential("isolated PostgreSQL with test Auth claims", () => {
   const db = new PGlite();
   beforeAll(async () => {
     await db.exec(
-      `create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email_confirmed_at timestamptz default now());create table auth.sessions(id uuid primary key,user_id uuid);create function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$;create function auth.jwt() returns jsonb language sql as $$select jsonb_build_object('session_id',current_setting('test.uid'))$$;insert into auth.users(id) values('${a}'),('${b}'),('${c}');insert into auth.sessions select id,id from auth.users;`,
+      `create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz default now());create table auth.sessions(id uuid primary key,user_id uuid);create function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$;create function auth.jwt() returns jsonb language sql as $$select jsonb_build_object('session_id',current_setting('test.uid'))$$;insert into auth.users(id) values('${a}'),('${b}'),('${c}');update auth.users set email=id::text||'@example.com';insert into auth.sessions select id,id from auth.users;`,
     );
     await db.exec(
       readFileSync(
@@ -82,6 +82,15 @@ describe.sequential("isolated PostgreSQL with test Auth claims", () => {
     );
     await db.exec(
       readFileSync("supabase/migrations/20261208124834_interviews.sql", "utf8"),
+    );
+    await db.exec(
+      readFileSync("supabase/migrations/20261208204112_alignment.sql", "utf8"),
+    );
+    await db.exec(
+      readFileSync(
+        "supabase/migrations/20261208204246_verified_review.sql",
+        "utf8",
+      ),
     );
     await db.exec(
       "grant usage on schema br to authenticated;grant execute on function br.core(text,jsonb) to authenticated;set role authenticated",
@@ -226,6 +235,67 @@ describe.sequential("isolated PostgreSQL with test Auth claims", () => {
     const target = (await rpc("list", { id })).rows[0].id;
     await rpc("revoke", { id, target });
     await expect(rpc("open", { token: next.token })).rejects.toThrow();
+  });
+  it("keeps perspectives independent and rejects unrelated requirement links", async () => {
+    const d = await get(),
+      requirement = d.project.items[0].id;
+    async function record(user: string, op: string, b: object) {
+      await db.query("select set_config('test.uid',$1,false)", [user]);
+      return (
+        await db.query<{ v: { rows: { kind: string }[] } }>(
+          "select public.br_alignment($1,$2) v",
+          [op, JSON.stringify({ id, ...b })],
+        )
+      ).rows[0].v;
+    }
+    await expect(record(c, "list", {})).rejects.toThrow("denied");
+    await expect(
+      record(a, "add", {
+        kind: "client",
+        requirement,
+        body: "Client statement",
+      }),
+    ).rejects.toThrow("denied");
+    await expect(
+      record(a, "add", {
+        kind: "developer",
+        requirement: crypto.randomUUID(),
+        body: "Other project",
+      }),
+    ).rejects.toThrow("invalid requirement");
+    await get();
+    const token = await invite("client");
+    await run(c, "join", { token });
+    await expect(
+      record(c, "add", { kind: "estimate", requirement, body: "One week" }),
+    ).rejects.toThrow("denied");
+    await record(c, "add", {
+      kind: "client",
+      requirement,
+      body: "Support search",
+    });
+    const data = await record(a, "add", {
+      kind: "developer",
+      requirement,
+      body: "Support title search only",
+    });
+    expect(data.rows.map((x) => x.kind).sort()).toEqual([
+      "client",
+      "developer",
+    ]);
+    await run(a, "remove", { id, target: c });
+  });
+  it("binds a client review link to its verified email and consumes it once", async () => {
+    await get();
+    const result = await db.query<{ v: { token: string } }>(
+      "select public.br_issue_review($1,$2) v",
+      [id, c + "@example.com"],
+    );
+    const { token } = result.rows[0].v;
+    await expect(run(b, "join", { token })).rejects.toThrow("denied");
+    expect(detail.parse(await run(c, "join", { token })).role).toBe("client");
+    await expect(run(b, "join", { token })).rejects.toThrow("denied");
+    await run(a, "remove", { id, target: c });
   });
   it("freezes versions and restores by append", async () => {
     const p = (await get()).project;

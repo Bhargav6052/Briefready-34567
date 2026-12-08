@@ -400,7 +400,8 @@ export function Controls({
   version: number;
   apply: (op: Op, b: object) => void;
 }) {
-  const [role, setRole] = useState("reader"),
+  const [reviewLink, setReviewLink] = useState(""),
+    [role, setRole] = useState("reader"),
     [message, M] = useState("");
   const owner = d.role === "owner",
     p = d.project;
@@ -413,6 +414,64 @@ export function Controls({
         <h3>Project access</h3>
         {owner && (
           <>
+            <form
+              onSubmit={(e) => {
+                const get = field(e);
+                void (async () => {
+                  try {
+                    const session = (await auth?.getSession())?.data.session;
+                    if (!session) throw Error();
+                    const r = await fetch(
+                      process.env.NEXT_PUBLIC_SUPABASE_URL +
+                        "/rest/v1/rpc/br_issue_review",
+                      {
+                        method: "POST",
+                        headers: {
+                          apikey:
+                            process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+                            "",
+                          Authorization: "Bearer " + session.access_token,
+                          "Content-Type": "application/json",
+                        },
+                        body: JSON.stringify({
+                          pid: p.id,
+                          recipient: get("recipient"),
+                        }),
+                        signal: AbortSignal.timeout(12000),
+                      },
+                    );
+                    if (!r.ok) throw Error();
+                    const token = z
+                      .string()
+                      .regex(/^[a-f0-9]{64}$/)
+                      .parse((await r.json()).token);
+                    setReviewLink(location.origin + "/account#" + token);
+                    M(
+                      "Review link issued. Refresh Participants to see it in the revocation list.",
+                    );
+                  } catch {
+                    M("Could not issue a verified review link.");
+                  }
+                })();
+              }}
+            >
+              <label>
+                Reviewer’s verified email
+                <input name="recipient" type="email" required maxLength={254} />
+              </label>
+              <button>Create email-bound client review link</button>
+            </form>
+            {reviewLink && (
+              <label>
+                Share this review link privately
+                <input
+                  readOnly
+                  value={reviewLink}
+                  onFocus={(e) => e.target.select()}
+                />
+              </label>
+            )}
+            <p role="status">{message}</p>
             <label>
               Role for invitation or role change
               <select value={role} onChange={(e) => setRole(e.target.value)}>

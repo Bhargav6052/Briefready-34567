@@ -7,6 +7,14 @@
 - 45 tests, TypeScript, ESLint, production build, guest Chrome regression and dependency audit passed. Audit reported zero known vulnerabilities.
 - Hosted advisors reported nine RLS tables with intentional deny-by-default access, seven unused indexes and a leaked-password protection warning. Full independent account approvals and password reset completion remain unverified.
 
+## Alignment and provider integration
+
+- 47 automated tests passed, including independent client and developer roles, denial of client cost estimates, cross-project requirement references and verified-email invitation binding. The hosted owner interpretation persisted after a browser reload.
+- Direct Gemini 3.5 Flash passed the guest Chrome import and reload test after the provider orchestration change. Communication Bridge returned valid structured output with a synthetic bookstore explanation.
+- Gemini 4 Live accepted a single-use token and returned PCM for a synthetic Telugu-language request. Chrome also streamed a non-silent synthetic English speech fixture through the microphone path, received provider transcription and PCM audio, and saved an explicitly reviewed transcript. The initial OS speech fixture was silent and was replaced. Native microphone and multilingual quality remain unverified. Screenshot in docs/voice-live.png.
+- APInex returned HTTP 403 on the synthetic completion request without an API key. No client data was sent.
+- Latest hosted advisors showed one leaked-password protection warning, ten informational deny-by-default policy notices and seven unused-index notices.
+
 ---
 
 ## Earlier baseline

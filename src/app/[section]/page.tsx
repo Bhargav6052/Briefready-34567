@@ -6,7 +6,7 @@ import Workspace from "../workspace";
 const pages: Record<string, string[]> = {
   features: [
     "One brief, four perspectives",
-    "Explore the product direction. Guest projects support manual review today. Automated analysis, live voice, verified approvals and readiness scoring are pending.",
+    "Capture the original request, clarify expectations and review the evidence together. Guest projects support editing and export. Cloud collaboration uses verified accounts.",
   ],
   "how-it-works": [
     "How it works",
@@ -35,7 +35,7 @@ const pages: Record<string, string[]> = {
   ],
   privacy: [
     "Privacy in this preview",
-    "Guest projects, answers, preferences and snapshots use IndexedDB in this browser. Anyone using this browser profile can access them. Account projects and explicitly copied drafts are stored in Supabase and shared with invited members. No model submission or microphone capture is connected.",
+    "Guest projects, answers, preferences and snapshots use IndexedDB in this browser. Anyone using this browser profile can access them. Account projects and explicitly copied drafts are stored in Supabase and shared with invited members. Optional AI features send the displayed context to Google Gemini after consent. Voice sends microphone audio during an active session. BriefReady only saves a transcript when you choose to save it as evidence.",
     "The local server receives page requests and may log paths and technical errors. Project links contain random identifiers. No analytics SDK is installed.",
     "Use Settings to export or remove local data. Downloads and clipboard copies remain under your control. Clearing site storage can also erase projects.",
   ],

@@ -1,3 +1,25 @@
+# Milestone 3 controls
+
+Only a publishable key is used. Passwords go directly to Supabase. Browser-managed sessions are accessible to same-origin JavaScript, so XSS prevention and trusted devices matter. Callbacks exchange PKCE codes in the initiating browser. No caller-controlled return destination is accepted. Sign-out is local to the session. The API checks verified identity and SQL requires a matching active Auth session. Private responses prohibit caching. Request logging is disabled in Next development. Operational warnings contain operation and timeout only.
+
+| Project role | Allowed actions |
+| --- | --- |
+| Reader | Read and export |
+| Reviewer | Also record category reviews and propose scope changes |
+| Client | Also record sources and clarification activity and approve client intent |
+| Developer | Edit draft, evidence and versions, restore and approve feasibility |
+| Owner | Edit, review, manage membership, decide changes, archive or delete, approve either side |
+
+All members can read project evidence. One account cannot approve both sides of a version. Approvals record account identity and do not establish legal signatures. Editor perspectives grant no privileges. Unauthorized mutations fail in the database. A link grants its assigned role to the first verified account that redeems it within 48 hours. Share privately and revoke unused links. The fragment stays outside HTTP request paths.
+
+Before production, validate hosted grants, Auth callbacks, rate limits, email delivery, session revocation, browser security policy, backup retention and operator deletion procedures. No production security sign-off has occurred.
+
+---
+
+## Earlier milestones and design notes
+
+The current implementation above supersedes earlier status statements and proposed designs below.
+
 # Security baseline
 
 This document records the initial design and does not claim a security audit.

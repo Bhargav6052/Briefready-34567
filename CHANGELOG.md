@@ -1,3 +1,13 @@
+# 2026-12-08 · Milestone 3 partial
+
+Added Supabase Auth integration, project transactions and access checks, evidence and version persistence, explicit guest copying, private text documents, manual invitation links, privacy controls and a two-account browser test. Updated vulnerable dependencies and expanded local verification. Remote setup awaits a free project slot.
+
+---
+
+## Earlier milestones and design notes
+
+The current implementation above supersedes earlier status statements and proposed designs below.
+
 # Changelog
 
 ## Unreleased — Milestone 1 foundation

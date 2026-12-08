@@ -1,3 +1,17 @@
+# Milestone 3 implementation
+
+The Next.js editor chooses IndexedDB for guests and explicitly selected account routes for cloud work. Guest writes use a local revision. Cloud writes carry a per-project revision and commit under a PostgreSQL row lock. The UI waits for the returned state. A lost response requires reopening the project to check the commit.
+
+Browser Supabase Auth uses PKCE, session restoration and refreshed bearer tokens. The Next POST handler bounds the incoming stream, checks origin and validates Zod commands. The service verifies identity and maps errors. The repository forwards the user's JWT to one validated RPC. SQL rechecks the active session, confirmed email and membership even when called directly. The schema contract test checks the generated JSON schemas against TypeScript. Future changes need forward migrations.
+
+The editor sends a bounded aggregate to preserve its existing interactions. Normalized evidence, answers, decisions and versions are reconciled in one transaction. The aggregate duplicates some relational state. Large projects will need incremental writes. AI and live audio remain disconnected.
+
+---
+
+## Earlier milestones and design notes
+
+The current implementation above supersedes earlier status statements and proposed designs below.
+
 # BriefReady architecture
 
 ## Status and decisions

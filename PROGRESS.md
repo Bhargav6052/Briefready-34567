@@ -1,3 +1,3 @@
-# Milestone 2 · Frontend review
+# Milestone 3 · Partial
 
-Open / for the public site, /tour for the walkthrough and /new for a local guest project. Switch perspectives in the same project. Add questions, save answers, review quoted proposals, confirm intent and feasibility separately, save snapshots and download a brief. See TEST_RESULTS.md and LIMITATIONS.md for coverage. Stop here for review before database and identity work.
+Implementation commit 5823575 adds authentication integration, private PostgreSQL transactions, project controls and tests. The approved free Mumbai project in Brief read was refused because its owner already has two active free projects. No other project was changed. No credentials were configured. Resume when a free slot or another eligible owner-approved organization is available. Follow README.md, apply both migrations and complete the live tests before accepting this milestone. Stop before the next milestone.

@@ -1,3 +1,26 @@
+# Implemented API
+
+GET /api/health checks the process only. POST /api/v1/{operation} accepts same-origin application/json and a Supabase bearer token. Requests are limited to 900,000 bytes and a 12 second application deadline. Responses are private and uncached. Errors contain an error string. Status codes include 400 invalid input, 401 authentication, 403 denial, 409 conflict, 415 media type, 422 rejected mutation and 503 unavailable or uncertain outcome.
+
+| Operations | Contract |
+| --- | --- |
+| account, profile, consent, deletion | Read profile, update name and language, record preference or request manual deletion |
+| list | Search by name with a zero-based page. Row 21 signals another page |
+| create, get | Supply id and project to create. Read by id |
+| save | Supply id, revision, project and optional filename. Saves requirements, evidence, questions, answers, deliverables, brief and appended snapshots |
+| archive, delete | Owner supplies id and revision. Archive also takes archived |
+| invite, join, revoke, role, remove | Create a role link, consume its token, revoke by invitation ID or manage a member by user ID |
+| approve, restore | Supply id, revision and zero-based version n. Approval also takes side |
+| review, propose, decide | Record a category decision, propose text or decide a proposal. Review and decide require revision |
+
+See src/lib/contracts.ts for exact payloads and responses. Project reads include membership, evidence identifiers, review state and version decisions. Downloaded JSON excludes the raw invitation token. Auth registration, verification, recovery, sign-in and sign-out use the Supabase SDK. There is no invitation email endpoint.
+
+---
+
+## Earlier milestones and design notes
+
+The current implementation above supersedes earlier status statements and proposed designs below.
+
 # BriefReady API contract
 
 ## Status and common rules

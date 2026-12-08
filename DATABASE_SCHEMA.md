@@ -1,3 +1,19 @@
+# Physical schema in supabase/migrations
+
+The private br schema stores one personal workspace per owner. Workspace membership gives no implicit project access. Project membership keys pair project and user. Invitations hold only a digest, expiry and permitted role. Profiles include preferences and pending deletion time. Consent records are append-only through the API.
+
+The project draft holds the working brief, notes and editor state. Sources use stable project-local ordinals. Attachments reference source text. Questions are unique by project and wording. Responses reference a question and immutable source in that project. Requirements carry a proposal state, category, exact quote or manual annotation, evidence reference and blocker. Acceptance criteria and exclusions are requirement categories. Dependencies use two same-project foreign keys. Deliverables are ordered tasks. Requirement history records changes.
+
+Versions freeze notes and requirements with parent and restoration references. Restoration appends a version. Approvals are unique by version and side and by version and actor. Assessments record reviewer, category and reviewed revision. Scope proposal decisions leave draft content unchanged. Events record actor and operation. Conversation sessions, messages and AI usage are reserved for future integrations.
+
+RLS is enabled on every private table. No direct application write grants exist. Membership read policies provide additional isolation. The validated public function delegates to a restricted core. See README.md for migration order. Only the core was exercised locally against PostgreSQL. Neither migration was applied remotely.
+
+---
+
+## Earlier milestones and design notes
+
+The current implementation above supersedes earlier status statements and proposed designs below.
+
 # BriefReady database design
 
 ## Status

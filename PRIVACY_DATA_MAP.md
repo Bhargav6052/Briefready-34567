@@ -1,3 +1,17 @@
+# Current data flows
+
+Guest projects remain in origin-specific IndexedDB. The account page reads local titles on device. Copy requires explicit confirmation, preserves the local original and clears unverifiable guest decisions even in copied snapshots. The same project ID prevents repeated creation or silent overwrites. After an interruption, reopen the account list before retrying. Copies diverge independently.
+
+Account projects send content to Supabase through Next. Members can export current project data including sources, answers, versions and decisions. Plain UTF-8 .txt evidence up to 64 KiB is stored as private database text. Downloads are constructed on the authorized device. There is no public object URL. PDF, DOCX, audio and external model processing are unavailable.
+
+Source and answer provenance identifies the recording account, including the importer of guest material. Version history and requirement changes persist until project deletion. Archive and membership removal retain the project. Owner deletion cascades through project records. Existing downloads, clipboard copies, local drafts and provider backups have independent lifetimes. Account deletion records a pending request for manual identity and ownership review. It sends no notification and erases nothing immediately. Profile and consent history are downloadable. No automatic retention period or live deletion service is configured.
+
+---
+
+## Earlier milestones and design notes
+
+The current implementation above supersedes earlier status statements and proposed designs below.
+
 # Privacy and data map
 
 ## Planned flows

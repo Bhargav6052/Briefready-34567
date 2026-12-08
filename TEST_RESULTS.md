@@ -1,3 +1,19 @@
+# Milestone 3 verification · 2026-12-08
+
+Before changes, four tests, lint, type checking and the existing Chrome workflow passed. After changes, the frozen installation, TypeScript, ESLint and all 40 Vitest tests passed. A clean independent installation built successfully with Next webpack. The first temporary build omitted workspace install settings. Including them fixed that setup failure. The dependency audit went from seven findings to zero after updating Zod, Vitest and the ESLint minimatch dependency.
+
+PGlite ran the core migration against disposable PostgreSQL with three synthetic Auth identities, test session claims and a test-only core execution grant. Tests cover RLS under extra read grants, role denial, cross-project references, rollback, immutable evidence and versions, restoration, independent approvals, invitation expiry and revocation, consent, deletion and invalid requests. The HTTP suite includes an unreachable identity endpoint. The second migration was compared with generated Zod schemas. Its pg_jsonschema execution requires Supabase and was not tested here.
+
+Local Chrome passed guest creation, clarification, exact evidence rejection, requirement review, persistence after refresh and history comparison. Checked page errors, console errors and HTTP failures. Screenshots include [desktop history](docs/history-desktop.png), [mobile history](docs/history-mobile.png) and [requirement review](docs/review.png). Loopback curl returned 200 for the homepage, projects, workspace, new, account, sign-in, register, reset, recover and health. An unauthenticated list request returned 401.
+
+No live cloud tests passed or ran. After provisioning, verify registration, confirmation and recovery with test mailboxes. Supply BR_TEST_ONLY=yes and BR_TEST_EMAIL_A, BR_TEST_PASSWORD_A, BR_TEST_EMAIL_B and BR_TEST_PASSWORD_B privately to pnpm test:cloud for two distinct verified test accounts. Use only a dedicated test environment. The script creates a QA project and leaves it for inspection. Verify upload, transfer conflicts, deletion and callback settings separately.
+
+---
+
+## Earlier milestones and design notes
+
+The current implementation above supersedes earlier status statements and proposed designs below.
+
 # Test and verification record
 
 ## Milestone 1

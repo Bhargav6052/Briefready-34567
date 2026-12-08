@@ -1,3 +1,4 @@
+import { Account } from "../cloud";
 import { notFound } from "next/navigation";
 import { Tour, Icon } from "../ui";
 import { engines, details } from "../../lib/engines";
@@ -26,7 +27,7 @@ const pages: Record<string, string[]> = {
     "Help",
     "Where are my projects? Open My Projects in the same browser and on the same address. Private browsing or clearing site data can erase drafts. Export important work first.",
     "How do I verify a requirement? In Requirements, choose the original request or an answer. Copy the exact words, including punctuation. A match establishes wording only.",
-    "Can I invite someone? Accounts and invitations are unavailable. Export a brief for manual review.",
+    "Can I invite someone? In a connected account project, owners can share a private invitation from Participants.",
   ],
   contact: [
     "Contact",
@@ -34,7 +35,7 @@ const pages: Record<string, string[]> = {
   ],
   privacy: [
     "Privacy in this preview",
-    "Guest projects, answers, preferences and snapshots use IndexedDB in this browser. Anyone using this browser profile can access them. No account sync, model submission or microphone capture is connected.",
+    "Guest projects, answers, preferences and snapshots use IndexedDB in this browser. Anyone using this browser profile can access them. Account projects and explicitly copied drafts are stored in Supabase and shared with invited members. No model submission or microphone capture is connected.",
     "The local server receives page requests and may log paths and technical errors. Project links contain random identifiers. No analytics SDK is installed.",
     "Use Settings to export or remove local data. Downloads and clipboard copies remain under your control. Clearing site storage can also erase projects.",
   ],
@@ -43,13 +44,13 @@ const pages: Record<string, string[]> = {
     "This development preview is for evaluating project discovery. Only enter material you have permission to use. Keep independent copies of your work.",
     "Local decisions are editable personal records. Verify requirements, estimates and agreements with participants directly. Formal service terms remain under review.",
   ],
-  "sign-in": [
-    "Sign in",
-    "Account access is unavailable in this preview. Continue locally without credentials.",
-  ],
+  account: ["Your account"],
+  reset: ["Reset password"],
+  recover: ["Choose a password"],
+  "sign-in": ["Sign in", "Open your account projects or continue as a guest."],
   register: [
     "Create account",
-    "Registration and email verification are unavailable. Guest drafts stay on this device.",
+    "Guest drafts stay on this device until you choose to copy them.",
   ],
 };
 export default async function Page({
@@ -78,29 +79,8 @@ export default async function Page({
             <p>{details[i]}</p>
           </article>
         ))}
-      {["sign-in", "register"].includes(s) && (
-        <>
-          <fieldset disabled>
-            {s === "register" && (
-              <label>
-                Name
-                <input />
-              </label>
-            )}
-            <label>
-              Email
-              <input type="email" />
-            </label>
-            <label>
-              Password
-              <input type="password" />
-            </label>
-            <button>{title} unavailable</button>
-          </fieldset>
-          <a href={s === "register" ? "/sign-in" : "/register"}>
-            {s === "register" ? "Sign in" : "Create account"}
-          </a>
-        </>
+      {["account", "reset", "recover", "sign-in", "register"].includes(s) && (
+        <Account section={s} />
       )}
       <div className="row">
         <Link className="btn" href="/new">

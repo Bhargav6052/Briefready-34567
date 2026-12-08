@@ -1,10 +1,12 @@
 import type { Project } from "../lib/project";
 export default function Voice({
   project: p,
+  cloud = false,
   children,
   state = "Offline",
 }: {
   project: Project;
+  cloud?: boolean;
   children: React.ReactNode;
   state?: "Offline" | "Listening" | "Thinking" | "Speaking" | "Paused";
 }) {
@@ -22,7 +24,15 @@ export default function Voice({
             {x}
           </button>
         ))}
-        <a href={"/workspace?id=" + p.id + "&view=Discovery"}>
+        <a
+          href={
+            "/workspace?" +
+            (cloud ? "cloud=1&" : "") +
+            "id=" +
+            p.id +
+            "&view=Discovery"
+          }
+        >
           Switch to text →
         </a>
       </div>

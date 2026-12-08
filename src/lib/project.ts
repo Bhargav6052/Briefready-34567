@@ -21,6 +21,7 @@ export type Item = {
   client: boolean;
   developer: boolean;
   block: boolean;
+  needs?: string[];
 };
 export type Snapshot = { items: Item[]; notes: string; date: string };
 export type Project = Snapshot & {
@@ -53,7 +54,7 @@ export function changes(a: Item[], b: Item[]) {
       .map((x) => "Removed · " + x.text),
   ].filter(Boolean);
 }
-export function brief(p: Project) {
+export function brief(p: Project, cloud = false) {
   return [
     p.name,
     p.mode === "Client" ? "Client brief" : "Technical brief",
@@ -89,7 +90,9 @@ export function brief(p: Project) {
       .map((x) => (x.block ? "Blocker · " : "Review · ") + x.text),
     "Deliverables",
     ...p.tasks.map((x) => (x.done ? "[x] " : "[ ] ") + x.text),
-    "Local review only. Confirm commitments with participants.",
+    cloud
+      ? "Version decisions cover saved requirements and notes. Check ScopeLock for approvers."
+      : "Local review only. Confirm commitments with participants.",
   ].join("\n\n");
 }
 export function storage() {

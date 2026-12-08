@@ -5,6 +5,9 @@ import { chromium } from "playwright";
     let errors = 0;
     const p = await b.newPage({ baseURL: "http://127.0.0.1:3001" });
     p.setDefaultTimeout(6500);
+    p.on("response", (r) => {
+      if (r.status() >= 400) errors++;
+    });
     p.on("pageerror", () => errors++);
     p.on("console", (m) => {
       if (m.type() === "error") errors++;
@@ -75,6 +78,23 @@ import { chromium } from "playwright";
       "api/health",
     ])
       if ((await p.goto("/" + s)).status() !== 200) throw Error(s);
+    for (const path of [
+      "/sign-in",
+      "/register",
+      "/account",
+      "/reset",
+      "/recover",
+    ]) {
+      await p.goto(path);
+      await p.waitForLoadState("networkidle");
+      if (
+        await p
+          .locator("main")
+          .getByText(/Opening account/)
+          .count()
+      )
+        throw Error("Account initialization stalled");
+    }
     await p.goto("/new?mode=Developer");
     await p.waitForLoadState("networkidle");
     await p.fill("[name=name]", "QA · Local review");
@@ -96,6 +116,17 @@ import { chromium } from "playwright";
     ]) {
       await p.goto(base + "&view=" + encodeURIComponent(t));
       await p.locator(".desk").waitFor();
+      if (t === "Discovery") {
+        await p.fill("[name=q]", "Which colour?");
+        await p
+          .getByRole("button", { name: "Add question", exact: true })
+          .click();
+        await p.fill("[name=answer]", "Blue");
+        await p.getByRole("button", { name: "Save answer" }).click();
+        await p.getByText("Blue", { exact: true }).first().waitFor();
+        await p.reload({ waitUntil: "networkidle" });
+        await p.getByText("Blue", { exact: true }).first().waitFor();
+      }
       if (t === "Requirements") {
         await p.fill("[name=text]", "Catalogue");
         await p.fill("[name=quote]", "invented");
@@ -117,6 +148,17 @@ import { chromium } from "playwright";
       if (t === "ScopeLock") {
         await p.click("text=Save snapshot");
         await p.getByText("No requirement differences").waitFor();
+        await p.reload();
+        await p.getByText("No requirement differences").waitFor();
+        await p.screenshot({
+          path: "docs/history-desktop.png",
+          fullPage: true,
+        });
+        await p.setViewportSize({ width: 390, height: 844 });
+        if (await p.evaluate(() => document.documentElement.scrollWidth > 390))
+          throw Error("Mobile history overflow");
+        await p.screenshot({ path: "docs/history-mobile.png", fullPage: true });
+        await p.setViewportSize({ width: 1280, height: 900 });
       }
       console.log(t, "ok");
     }

@@ -9,6 +9,14 @@ import {
   type Project,
   type Item,
 } from "../lib/project";
+import { call, Controls, watch } from "./cloud";
+import {
+  detail,
+  exact,
+  transfer,
+  type Op,
+  type Detail,
+} from "../lib/contracts";
 const Voice = lazy(() => import("./voice"));
 const modes = ["Client", "Developer"],
   tabs = [
@@ -65,7 +73,16 @@ function form(fn: (v: (k: string) => string) => void) {
   };
 }
 function link(id: string, t = tabs[0]) {
-  return "/workspace?id=" + id + "&view=" + encodeURIComponent(t);
+  return (
+    "/workspace?" +
+    (new URLSearchParams(location.search).get("cloud") === "1"
+      ? "cloud=1&"
+      : "") +
+    "id=" +
+    id +
+    "&view=" +
+    encodeURIComponent(t)
+  );
 }
 function lines(items: Item[]) {
   return items.map((x) => (
@@ -85,23 +102,110 @@ export default function Workspace({ section }: { section: string }) {
     [other, B] = useState(-1),
     [source, S] = useState(0),
     [filter, F] = useState("");
+  const [cloud, C] = useState(false),
+    [remote, D] = useState<Detail>(),
+    [creation] = useState(() => crypto.randomUUID());
   useEffect(() => {
-    transaction()
-      .then(set)
-      .catch(() =>
-        say("Cannot open local storage. Allow site storage and reload."),
+    const query = new URLSearchParams(location.search),
+      online =
+        ["workspace", "new"].includes(section) && query.get("cloud") === "1";
+    C(online);
+    if (!online) {
+      transaction()
+        .then(set)
+        .catch(() =>
+          say("Cannot open local storage. Allow site storage and reload."),
+        );
+      return;
+    }
+    const stop = watch();
+    if (section === "new")
+      call("account")
+        .then(() => set({ projects: [], language: "Automatic", revision: 0 }))
+        .catch((e) => say(e.message));
+    else
+      call("get", { id: query.get("id") })
+        .then((x) => accept(detail.parse(x)))
+        .catch((e) => say(e.message));
+    return stop;
+  }, [section]);
+  function accept(d: Detail) {
+    D(d);
+    const current = d.project;
+    let n = -1;
+    current.versions.forEach((v, i) => {
+      if (
+        v.notes === current.notes &&
+        JSON.stringify(v.items) === JSON.stringify(current.items)
+      )
+        n = i;
+    });
+    const approved = (side: string) =>
+      d.approvals.some((a) => a.n === n && a.side === side);
+    set({
+      projects: [
+        {
+          ...current,
+          items: current.items.map((i) => ({
+            ...i,
+            client: i.status === "Accepted" && approved("client"),
+            developer: i.status === "Accepted" && approved("developer"),
+          })),
+        },
+      ],
+      language: "Automatic",
+      revision: d.revision,
+    });
+  }
+  async function apply(op: Op, b: object, go?: string) {
+    if (busy) return;
+    lock(true);
+    try {
+      const payload = {
+        ...(remote ? { id: remote.project.id } : {}),
+        ...([
+          "save",
+          "delete",
+          "archive",
+          "approve",
+          "restore",
+          "review",
+          "decide",
+        ].includes(op)
+          ? { revision: remote?.revision }
+          : {}),
+        ...b,
+      };
+      if ("project" in payload && op === "save")
+        payload.project = transfer(payload.project as Project);
+      const result = await call(op, payload);
+      if (op !== "delete") accept(detail.parse(result));
+      say("Saved to your account.");
+      if (go) location.assign(go);
+    } catch (e) {
+      say(
+        e instanceof Error ? e.message : "Save failed. Reload before retrying.",
       );
-  }, []);
+    } finally {
+      lock(false);
+    }
+  }
   if (!data)
     return (
       <p className="page" role="status">
-        {msg || "Opening local projects…"}
+        {msg || "Opening projects…"}{" "}
+        {cloud && <Link href="/account">Open account</Link>}
       </p>
     );
   const url = new URLSearchParams(location.search),
     p = data.projects.find((x) => x.id === url.get("id")),
     t = url.get("view") || tabs[0];
   async function save(next: Data, go?: string) {
+    if (cloud) {
+      const project = next.projects[0];
+      if (!project) return apply("delete", {}, "/account");
+      return apply(remote ? "save" : "create", { id: project.id, project }, go);
+    }
     if (busy) return;
     lock(true);
     try {
@@ -129,8 +233,18 @@ export default function Workspace({ section }: { section: string }) {
   );
   const bar = (
     <div className="row">
-      <Link href="/projects">My projects</Link> / Guest · This browser only{" "}
-      <Link href="/settings">Settings</Link>
+      {cloud ? (
+        <>
+          <Link href="/account">Account projects</Link> · {remote?.role}{" "}
+          {remote?.archived ? "· Archived" : ""}
+        </>
+      ) : (
+        <>
+          <Link href="/projects">My projects</Link> / Guest · This browser only{" "}
+          <Link href="/settings">Settings</Link>{" "}
+          <Link href="/account">Account projects</Link>
+        </>
+      )}
     </div>
   );
   if (section === "new")
@@ -142,7 +256,7 @@ export default function Workspace({ section }: { section: string }) {
           onSubmit={form((v) => {
             if (!v("name").trim() || !v("idea").trim())
               return say("Enter a title and a request.");
-            const id = crypto.randomUUID();
+            const id = cloud ? creation : crypto.randomUUID();
             save(
               {
                 ...data,
@@ -188,10 +302,13 @@ export default function Workspace({ section }: { section: string }) {
             />
           </label>
           <p>
-            Text only. Local drafts are visible to anyone using this browser
-            profile. No AI processing or uploads.
+            {cloud
+              ? "This request will be stored in your account."
+              : "Text only. Local drafts are visible to anyone using this browser profile. No AI processing or uploads."}
           </p>
-          <button disabled={busy}>Create local project →</button>
+          <button disabled={busy}>
+            Create {cloud ? "cloud" : "local"} project →
+          </button>
           {notice}
         </form>
       </section>
@@ -201,7 +318,7 @@ export default function Workspace({ section }: { section: string }) {
       <section className="page prose">
         {bar}
         <h1>Account settings</h1>
-        <p>Guest mode. Account sync and invitations are unavailable.</p>
+        <p>Guest mode. Open Account projects to copy a saved draft.</p>
         {pref}
         <h2>Privacy and data</h2>
         <p>
@@ -294,14 +411,32 @@ export default function Workspace({ section }: { section: string }) {
     ),
     questions = p.questions.filter((q) => q.status === "Open"),
     a = p.versions[version],
-    b = p.versions[other] ?? p;
+    b = p.versions[other] ?? remote?.project ?? p;
+  function historyItems(items: Item[], index: number) {
+    if (!remote) return items;
+    if (index < 0) return p!.items;
+    return items.map((i) => ({
+      ...i,
+      client:
+        i.status === "Accepted" &&
+        remote.approvals.some((x) => x.n === index && x.side === "client"),
+      developer:
+        i.status === "Accepted" &&
+        remote.approvals.some((x) => x.n === index && x.side === "developer"),
+    }));
+  }
   const evidence = (
     <aside>
       <small>Source evidence</small>
       {p.sources.map((s, i) => (
         <details key={i} open={i === 0}>
-          <summary>{i ? "Answer " + i : "Original request"}</summary>
+          <summary>{i ? "Source " + (i + 1) : "Original request"}</summary>
           <pre>{s}</pre>
+          {remote && (
+            <small>
+              Recorded by {remote.evidence.find((x) => x.n === i)?.actor}
+            </small>
+          )}
         </details>
       ))}
     </aside>
@@ -310,10 +445,7 @@ export default function Workspace({ section }: { section: string }) {
     <form
       onSubmit={form((v) => {
         const quote = v("quote");
-        if (
-          !v("text").trim() ||
-          (quote && (!quote.trim() || !p.sources[source].includes(quote)))
-        )
+        if (!v("text").trim() || !exact(p.sources[source], quote))
           return say(
             "Enter a requirement and check the exact quote against the selected source.",
           );
@@ -362,7 +494,7 @@ export default function Workspace({ section }: { section: string }) {
         <select value={source} onChange={(e) => S(+e.target.value)}>
           {p.sources.map((_, i) => (
             <option key={i} value={i}>
-              {i ? "Answer " + i : "Original request"}
+              {i ? "Source " + (i + 1) : "Original request"}
             </option>
           ))}
         </select>
@@ -383,12 +515,18 @@ export default function Workspace({ section }: { section: string }) {
           <button
             key={m}
             aria-pressed={p.mode === m}
-            onClick={() => update({ mode: m })}
+            onClick={() =>
+              cloud
+                ? set({ ...data, projects: [{ ...p, mode: m }] })
+                : update({ mode: m })
+            }
           >
             {m} view
           </button>
         ))}{" "}
-        Local decisions are unverified.
+        {cloud
+          ? "Version approvals are recorded in ScopeLock."
+          : "Local decisions are unverified."}
       </div>
       <div className="desk">
         <nav aria-label="Project">
@@ -405,6 +543,9 @@ export default function Workspace({ section }: { section: string }) {
         <div>
           <h2>{t === "ScopeLock" ? "ScopeLock · Project history" : t}</h2>
           {notice}
+          {remote && (
+            <Controls d={remote} tab={t} version={version} apply={apply} />
+          )}
           {t === "Overview" && (
             <div className="split">
               <div>
@@ -514,7 +655,8 @@ export default function Workspace({ section }: { section: string }) {
                     questions: p.questions.map((x) =>
                       x === q ? { ...q, status, answer } : x,
                     ),
-                    sources: answer ? [...p.sources, answer] : p.sources,
+                    sources:
+                      answer && !q.answer ? [...p.sources, answer] : p.sources,
                   });
                 return (
                   <article key={i}>
@@ -528,6 +670,21 @@ export default function Workspace({ section }: { section: string }) {
                     {q.answer ? (
                       <>
                         <pre>{q.answer}</pre>
+                        {remote && (
+                          <small>
+                            Recorded by{" "}
+                            {
+                              remote.responses.find(
+                                (x) => x.question === q.text,
+                              )?.actor
+                            }
+                          </small>
+                        )}
+                        {cloud && q.status !== "Resolved" && (
+                          <button onClick={() => change("Resolved", q.answer)}>
+                            Resolve
+                          </button>
+                        )}
                         <a href={link(p.id, "Requirements")}>
                           Review as evidence →
                         </a>
@@ -584,7 +741,7 @@ export default function Workspace({ section }: { section: string }) {
                       {x.quote ? (
                         <blockquote>
                           “{x.quote}” · Exact match,{" "}
-                          {x.source ? "answer " + x.source : "original"}
+                          {x.source ? "source " + (x.source + 1) : "original"}
                         </blockquote>
                       ) : (
                         "Manual note · No quotation"
@@ -603,7 +760,11 @@ export default function Workspace({ section }: { section: string }) {
                         {["Accepted", "Unclear", "Rejected"].map((status) => (
                           <button
                             key={status}
-                            disabled={status === x.status}
+                            disabled={
+                              status === x.status ||
+                              (!!remote &&
+                                !["owner", "developer"].includes(remote.role))
+                            }
                             aria-pressed={status === x.status}
                             onClick={() =>
                               edit(x, {
@@ -616,25 +777,52 @@ export default function Workspace({ section }: { section: string }) {
                             {status}
                           </button>
                         ))}
-                        <button
-                          disabled={x.status !== "Accepted"}
-                          onClick={() =>
-                            edit(
-                              x,
-                              p.mode === "Client"
-                                ? { client: !x.client }
-                                : { developer: !x.developer },
-                            )
-                          }
-                        >
-                          {p.mode === "Client"
-                            ? x.client
-                              ? "Withdraw confirmation"
-                              : "Confirm intent"
-                            : x.developer
-                              ? "Withdraw feasibility"
-                              : "Approve feasibility"}
-                        </button>
+                        {cloud ? (
+                          <label>
+                            Depends on
+                            <select
+                              multiple
+                              value={x.needs || []}
+                              onChange={(e) =>
+                                edit(x, {
+                                  needs: Array.from(
+                                    e.target.selectedOptions,
+                                    (o) => o.value,
+                                  ),
+                                  status: "Proposed",
+                                })
+                              }
+                            >
+                              {p.items
+                                .filter((y) => y.id !== x.id)
+                                .map((y) => (
+                                  <option key={y.id} value={y.id}>
+                                    {y.text}
+                                  </option>
+                                ))}
+                            </select>
+                          </label>
+                        ) : (
+                          <button
+                            disabled={x.status !== "Accepted"}
+                            onClick={() =>
+                              edit(
+                                x,
+                                p.mode === "Client"
+                                  ? { client: !x.client }
+                                  : { developer: !x.developer },
+                              )
+                            }
+                          >
+                            {p.mode === "Client"
+                              ? x.client
+                                ? "Withdraw confirmation"
+                                : "Confirm intent"
+                              : x.developer
+                                ? "Withdraw feasibility"
+                                : "Approve feasibility"}
+                          </button>
+                        )}
                         <button onClick={() => edit(x, { block: !x.block })}>
                           {x.block
                             ? "Clear blocker"
@@ -678,7 +866,13 @@ export default function Workspace({ section }: { section: string }) {
           )}
           {t === "BriefVoice" && (
             <Suspense fallback="Opening voice panel…">
-              <Voice project={p}>{pref}</Voice>
+              <Voice project={p} cloud={cloud}>
+                {cloud ? (
+                  <Link href="/account">Account preferences</Link>
+                ) : (
+                  pref
+                )}
+              </Voice>
             </Suspense>
           )}
           {t === "Brief" && (
@@ -691,11 +885,11 @@ export default function Workspace({ section }: { section: string }) {
                 <button>Save notes</button>
               </form>
               <a href={link(p.id, "Requirements")}>Edit requirements →</a>
-              <pre>{brief(p)}</pre>
+              <pre>{brief(p, cloud)}</pre>
               <div className="row">
                 <button
                   onClick={() =>
-                    navigator.clipboard.writeText(brief(p)).then(
+                    navigator.clipboard.writeText(brief(p, cloud)).then(
                       () => say("Copied."),
                       () => say("Copy unavailable. Select the brief manually."),
                     )
@@ -703,7 +897,7 @@ export default function Workspace({ section }: { section: string }) {
                 >
                   Copy
                 </button>
-                <button onClick={() => download(brief(p), "brief.txt")}>
+                <button onClick={() => download(brief(p, cloud), "brief.txt")}>
                   Download
                 </button>
                 <button onClick={() => print()}>Print</button>
@@ -751,10 +945,12 @@ export default function Workspace({ section }: { section: string }) {
           {t === "ScopeLock" && (
             <>
               <p>
-                Local snapshots preserve notes and requirements. Review changes
-                and record each perspective in{" "}
-                <a href={link(p.id, "Requirements")}>Requirements</a>. No
-                verified signatures or server locks.
+                Snapshots preserve notes and requirements. Review changes and
+                record each perspective in{" "}
+                <a href={link(p.id, "Requirements")}>Requirements</a>.{" "}
+                {cloud
+                  ? "Saved versions are immutable."
+                  : "Local decisions have no verified signatures or server locks."}
               </p>
               <button
                 onClick={() =>
@@ -799,7 +995,7 @@ export default function Workspace({ section }: { section: string }) {
                           </select>
                         </label>
                         <pre>{v.notes}</pre>
-                        {lines(v.items)}
+                        {lines(historyItems(v.items, i ? other : version))}
                       </article>
                     ))}
                   </div>
@@ -842,7 +1038,7 @@ export default function Workspace({ section }: { section: string }) {
               ))}
             </>
           )}
-          {t === "Participants" && (
+          {!cloud && t === "Participants" && (
             <p>
               Only this local browser profile has the draft. Switching views
               does not establish identity. Invitations, role permissions and
@@ -871,15 +1067,25 @@ export default function Workspace({ section }: { section: string }) {
               </form>
               <button
                 onClick={() =>
-                  download(JSON.stringify(p, null, 2), "project.json")
+                  download(
+                    JSON.stringify(
+                      remote ? { ...remote, token: undefined } : p,
+                      null,
+                      2,
+                    ),
+                    "project.json",
+                  )
                 }
               >
                 Export project
               </button>{" "}
               <button
+                disabled={!!remote && remote.role !== "owner"}
                 onClick={() =>
                   confirm(
-                    "Permanently erase this project and its history here?",
+                    cloud
+                      ? "Permanently delete the shared project, evidence and history for every member?"
+                      : "Permanently erase this project and its history here?",
                   ) &&
                   save(
                     { ...data, projects: data.projects.filter((x) => x !== p) },

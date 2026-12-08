@@ -1,0 +1,295 @@
+import { it, expect, beforeAll, afterAll, describe } from "vitest";
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+import { command, detail, transfer, documentText, exact } from "./contracts";
+import { POST } from "../app/api/v1/[op]/route";
+const uuid = () => crypto.randomUUID(),
+  a = uuid(),
+  b = uuid(),
+  c = uuid(),
+  id = uuid(),
+  date = new Date().toISOString();
+const item = {
+  id: uuid(),
+  category: "Scope",
+  text: "Shop",
+  quote: "Shop",
+  source: 0,
+  status: "Accepted",
+  client: false,
+  developer: false,
+  block: false,
+};
+const project = {
+  id,
+  name: "Test",
+  date,
+  mode: "Client",
+  sources: ["Shop"],
+  items: [item],
+  notes: "",
+  tasks: [],
+  versions: [],
+  questions: [],
+};
+it("validates creation and exact evidence", () => {
+  expect(command("create", { id, project })).toBeTruthy();
+  expect(() =>
+    command("create", { id, project: { ...project, name: "" } }),
+  ).toThrow();
+  expect(exact("Shop", "shop")).toBe(false);
+  expect(() =>
+    command("create", { id, project: { ...project, sources: ["Other"] } }),
+  ).toThrow();
+});
+it("clears unverified approvals without changing guest data", () => {
+  const p = { ...project, items: [{ ...item, client: true }] };
+  expect(transfer(p).items[0].client).toBe(false);
+  expect(p.items[0].client).toBe(true);
+});
+it.each(["../a.txt", "a.pdf", "a.docx", "a.html", "a.txt.exe"])(
+  "rejects %s",
+  (name) => expect(() => documentText(name, new Uint8Array([65]))).toThrow(),
+);
+it("bounds text and rejects binary", () => {
+  for (const bytes of [
+    new Uint8Array(65537),
+    new Uint8Array([255]),
+    new Uint8Array([0]),
+  ])
+    expect(() => documentText("a.txt", bytes)).toThrow();
+  expect(documentText("a.txt", new Uint8Array([65]))).toBe("A");
+});
+it("rejects unauthenticated API calls", async () =>
+  expect(
+    (
+      await POST(new Request("http://localhost"), {
+        params: Promise.resolve({ op: "get" }),
+      })
+    ).status,
+  ).toBe(401));
+describe.sequential("isolated PostgreSQL with test Auth claims", () => {
+  const db = new PGlite();
+  beforeAll(async () => {
+    await db.exec(
+      `create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email_confirmed_at timestamptz default now());create table auth.sessions(id uuid primary key,user_id uuid);create function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$;create function auth.jwt() returns jsonb language sql as $$select jsonb_build_object('session_id',current_setting('test.uid'))$$;insert into auth.users(id) values('${a}'),('${b}'),('${c}');insert into auth.sessions select id,id from auth.users;`,
+    );
+    await db.exec(
+      readFileSync("supabase/migrations/20261207000100_platform.sql", "utf8"),
+    );
+    await db.exec(
+      "grant execute on function public.br_core(text,jsonb) to authenticated;set role authenticated",
+    );
+  }, 30000);
+  afterAll(() => db.close());
+  async function run(user: string, op: string, body: object = { id }) {
+    await db.query("select set_config('test.uid',$1,false)", [user]);
+    return (
+      await db.query<{ v: unknown }>("select public.br_core($1,$2) v", [
+        op,
+        JSON.stringify(body),
+      ])
+    ).rows[0].v;
+  }
+  const get = async () => detail.parse(await run(a, "get"));
+  const save = async (p: object, extra = {}) =>
+    run(a, "save", {
+      id,
+      revision: (await get()).revision,
+      project: p,
+      ...extra,
+    });
+  const invite = async (role: string) =>
+    detail.parse(await run(a, "invite", { id, role })).token;
+  it("creates once", async () => {
+    detail.parse(await run(a, "create", { id, project }));
+    await expect(run(a, "create", { id, project })).rejects.toThrow("conflict");
+  });
+  it("isolates private records and denies direct writes", async () => {
+    await expect(run(b, "get")).rejects.toThrow("denied");
+    expect(await run(b, "list")).toEqual({ rows: [] });
+    await expect(db.exec("select * from br.sources")).rejects.toThrow();
+    await expect(db.exec("delete from br.members")).rejects.toThrow();
+  });
+  it("enforces RLS even if direct read grants are added", async () => {
+    await db.exec(
+      "reset role;grant usage on schema br,auth to authenticated;grant select on br.members,br.sources,br.projects to authenticated;set role authenticated",
+    );
+    await run(b, "list");
+    expect((await db.query("select * from br.sources")).rows).toHaveLength(0);
+    await run(a, "list");
+    expect((await db.query("select * from br.sources")).rows).toHaveLength(1);
+    await db.exec(
+      "reset role;revoke usage on schema br from authenticated;set role authenticated",
+    );
+  });
+  it("records profile preferences, consent and pending deletion", async () => {
+    await run(c, "profile", { name: "Test", language: "English" });
+    await run(c, "consent", { allowed: false });
+    expect(await run(c, "deletion", {})).toMatchObject({
+      display_name: "Test",
+      deletion_requested_at: expect.any(String),
+      consents: [{ allowed: false }],
+    });
+  });
+  it("rejects stale writes and changed originals", async () => {
+    await expect(run(a, "save", { id, revision: 0, project })).rejects.toThrow(
+      "conflict",
+    );
+    await expect(save({ ...project, sources: ["Changed"] })).rejects.toThrow(
+      "immutable",
+    );
+  });
+  it("rejects unrelated dependencies and invalid evidence atomically", async () => {
+    await expect(
+      save({ ...project, items: [{ ...item, needs: [uuid()] }] }),
+    ).rejects.toThrow();
+    await expect(
+      save({ ...project, items: [{ ...item, quote: "missing" }] }),
+    ).rejects.toThrow();
+    expect((await get()).project.items).toEqual([item]);
+  });
+  it("saves answers and private text", async () => {
+    await save(
+      {
+        ...project,
+        sources: ["Shop", "Blue"],
+        questions: [
+          { text: "Colour?", priority: 1, status: "Answered", answer: "Blue" },
+        ],
+      },
+      { filename: "answer.txt" },
+    );
+    const d = await get();
+    expect(d.responses[0].actor).toBe(a);
+    expect(d.files[0].filename).toBe("answer.txt");
+    await expect(run(c, "get")).rejects.toThrow();
+  });
+  it("freezes versions and restores by append", async () => {
+    const p = (await get()).project;
+    await save({ ...p, versions: [{ date, items: p.items, notes: "" }] });
+    await expect(save(p)).rejects.toThrow("immutable");
+    await run(a, "restore", { id, revision: (await get()).revision, n: 0 });
+    expect((await get()).history[1].parent).toBe(0);
+  });
+  it("denies a second project and evidence owned by another identity", async () => {
+    const other = uuid(),
+      foreign = { ...project, id: other, items: [{ ...item, id: uuid() }] };
+    await run(c, "create", { id: other, project: foreign });
+    await expect(run(a, "get", { id: other })).rejects.toThrow("denied");
+    const p = (await get()).project;
+    await expect(
+      save({
+        ...p,
+        items: [{ ...item, status: "Proposed", needs: [foreign.items[0].id] }],
+      }),
+    ).rejects.toThrow();
+    const d = detail.parse(await run(c, "get", { id: other }));
+    await run(c, "delete", { id: other, revision: d.revision });
+  });
+  it("revokes unused links and blocks client requirement changes", async () => {
+    const token = await invite("client"),
+      d = await get();
+    await run(a, "revoke", { id, target: d.invitations[0].id });
+    await expect(run(c, "join", { token })).rejects.toThrow("denied");
+    await run(c, "join", { token: await invite("client") });
+    const current = await get();
+    await expect(
+      run(c, "save", {
+        id,
+        revision: current.revision,
+        project: { ...current.project, items: [] },
+      }),
+    ).rejects.toThrow("denied");
+    await run(a, "remove", { id, target: c });
+  });
+  it("preserves accepted answers on rejected edits", async () => {
+    const p = (await get()).project;
+    await expect(
+      save({ ...p, questions: [{ ...p.questions[0], answer: "Shop" }] }),
+    ).rejects.toThrow("immutable");
+    expect((await get()).project.questions[0].answer).toBe("Blue");
+  });
+  it("rejects expired invitations", async () => {
+    const token = await invite("reader");
+    await db.exec(
+      "reset role;update br.invitations set expires=now()-interval '1 hour';set role authenticated",
+    );
+    await expect(run(c, "join", { token })).rejects.toThrow("denied");
+  });
+  it("consumes once and enforces membership", async () => {
+    const token = await invite("reader");
+    await run(b, "join", { token });
+    await expect(run(c, "join", { token })).rejects.toThrow();
+    await expect(
+      run(b, "delete", { id, revision: (await get()).revision }),
+    ).rejects.toThrow("denied");
+    await expect(
+      run(b, "role", { id, target: b, role: "developer" }),
+    ).rejects.toThrow("denied");
+    await expect(
+      run(b, "save", { id, revision: (await get()).revision, project }),
+    ).rejects.toThrow("denied");
+  });
+  it("requires independent approvals", async () => {
+    const approve = async (user: string, side: string) =>
+      run(user, "approve", {
+        id,
+        revision: (await get()).revision,
+        n: 0,
+        side,
+      });
+    await expect(approve(b, "developer")).rejects.toThrow();
+    await approve(a, "client");
+    await expect(approve(a, "developer")).rejects.toThrow();
+    await run(a, "role", { id, target: b, role: "developer" });
+    await approve(b, "developer");
+    expect((await get()).approvals).toHaveLength(2);
+  });
+  it("persists review and proposal decisions", async () => {
+    await run(b, "review", {
+      id,
+      revision: (await get()).revision,
+      category: "Scope",
+      decision: "Blocked",
+    });
+    await run(b, "propose", { id, text: "Add search" });
+    const d = await get();
+    expect(d.reviews[0].decision).toBe("Blocked");
+    await run(a, "decide", {
+      id,
+      revision: d.revision,
+      target: d.proposals[0].id,
+      status: "Accepted",
+    });
+    expect((await get()).proposals[0].status).toBe("Accepted");
+  });
+  it("archives without losing access and prevents edits", async () => {
+    await run(a, "archive", {
+      id,
+      revision: (await get()).revision,
+      archived: true,
+    });
+    await expect(save((await get()).project)).rejects.toThrow("denied");
+    await run(a, "archive", {
+      id,
+      revision: (await get()).revision,
+      archived: false,
+    });
+  });
+  it("revokes access, exports and deletes", async () => {
+    await run(a, "remove", { id, target: b });
+    await expect(run(b, "get")).rejects.toThrow();
+    expect(JSON.parse(JSON.stringify(await get())).project.sources).toContain(
+      "Blue",
+    );
+    await run(a, "delete", { id, revision: (await get()).revision });
+    await expect(get()).rejects.toThrow();
+  });
+  it("denies revoked sessions", async () => {
+    await db.exec(
+      "reset role;delete from auth.sessions;set role authenticated",
+    );
+    await expect(run(a, "account", {})).rejects.toThrow("denied");
+  });
+});

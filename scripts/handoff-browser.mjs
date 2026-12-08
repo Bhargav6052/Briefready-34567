@@ -17,10 +17,14 @@ if (
 }
 
 const browser = await chromium.launch({ channel: "chrome" });
-const stage = (name) => console.log("QA stage · " + name);
+const stage = (name) => {
+  currentStage = name;
+  console.log("QA stage · " + name);
+};
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const text = (page, wording) => page.getByText(wording, { exact: true });
 let errors = 0;
+let currentStage = "start";
 
 async function login(identity, width) {
   const ctx = await browser.newContext({
@@ -38,7 +42,14 @@ async function login(identity, width) {
   await page.fill("[name=email]", env["BR_TEST_EMAIL_" + identity]);
   await page.fill("[name=password]", env["BR_TEST_PASSWORD_" + identity]);
   await button(page, "Sign in").click();
-  await text(page, "New cloud project").waitFor();
+  await text(page, "New cloud project")
+    .waitFor({ timeout: 12000 })
+    .catch(async (e) => {
+      const statuses = await page.getByRole("status").allTextContents();
+      console.error("Account UI", statuses.join(" ").slice(0, 180));
+      throw e;
+    });
+  stage("signed in account " + identity);
   return { page, auth };
 }
 async function tab(page, name) {
@@ -93,9 +104,42 @@ try {
   const question = "Which title must appear in the acceptance check?";
   const answer = "Dune must appear when searching for Dune.";
   await text(a, "New cloud project").click();
+  await a
+    .getByRole("heading", { name: "Start a project", exact: true })
+    .waitFor();
+  await button(a, "Create cloud project →").waitFor();
   await a.fill("[name=name]", name);
   await a.fill("[name=idea]", source);
+  await a.selectOption("[name=mode]", "Developer");
+  stage("creating the developer project");
+  const created = a.waitForResponse((r) => r.url().endsWith("/api/v1/create"), {
+    timeout: 7000,
+  });
   await button(a, "Create cloud project →").click();
+  const createResponse = await created.catch(async (error) => {
+    console.error(
+      "Create page status",
+      (await a.getByRole("status").allTextContents()).join(" ").slice(0, 250),
+    );
+    console.error(
+      "Invalid inputs",
+      await a
+        .locator("form :invalid")
+        .evaluateAll((nodes) => nodes.map((n) => n.getAttribute("name"))),
+    );
+    throw error;
+  });
+  assert.equal(
+    createResponse.status(),
+    200,
+    "create returned " +
+      createResponse.status() +
+      " " +
+      (await createResponse
+        .text()
+        .then((x) => (createResponse.ok() ? "" : x.slice(0, 200)))),
+  );
+
   await a.getByRole("heading", { name, exact: true }).waitFor();
   const url = new URL(a.url());
   const id = url.searchParams.get("id");
@@ -299,7 +343,23 @@ try {
   assert.equal(errors, 0);
   console.log("Hosted two-account handoff passed");
 } catch (error) {
-  console.error("Hosted handoff failed · " + (error?.name || "Error"));
+  console.error(
+    "Hosted handoff failed during " +
+      currentStage +
+      " · " +
+      (error?.name || "Error"),
+  );
+  if (error?.code === "ERR_ASSERTION")
+    console.error(error.message.slice(0, 260));
+  if (error?.name === "TimeoutError")
+    console.error(
+      error.message
+        .split("\n")
+        .find(
+          (line) => line.includes("waiting for") || line.includes("waiting on"),
+        )
+        ?.replace(/https?:\/\/\S+/g, "[URL]") || "Locator timed out",
+    );
   process.exitCode = 1;
 } finally {
   await browser.close();

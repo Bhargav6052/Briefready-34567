@@ -74,3 +74,11 @@ pnpm test:browser passed in isolated local Chrome. Public routes, health, mobile
 - scripts/handoff-browser.mjs exercises the full hosted positive and negative flow with separately authenticated QA identities. The dashboard session expired before the two fixtures could be provisioned. This script has not completed a live run. The earlier hosted guest analysis, link, version, verification and reload results remain separately verified.
 
 - TypeScript, ESLint, the isolated webpack production build and the local Chrome regression passed. Chrome initially found two visible “Offline” labels in the current voice worktree. The regression now selects the live voice status element. The dependency audit reported zero known vulnerabilities.
+
+## Two-account hosted handoff · 9 December 2026
+
+The dedicated Supabase project retained its two original accounts and received two disposable verified QA identities. Separate Chrome contexts created and opened a cloud project, ran real Gemini with exact evidence, submitted a scoped interview, imported answer evidence, redeemed an email-bound invitation and confirmed the same mismatch resolution from both sides.
+
+The owner and client were denied when attempting each other's approval seat. Both independently approved version 1. ReadyCheck withheld readiness after a failed observation, reached the ready verdict after a passing retest, and retained both attempts after refresh. Markdown export contained the approved requirement and original source. Changing the draft preserved the frozen version and approvals and withdrew the current ready verdict.
+
+An initial browser test filled the previous route's profile field because the new form was still loading. Waiting for the Start a project heading and the cloud submit control fixed the test. See docs/qa-handoff-ready.png for the passing state.

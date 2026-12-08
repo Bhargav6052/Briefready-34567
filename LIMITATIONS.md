@@ -1,6 +1,6 @@
 # Current limitations
 
-The workspace uses live Supabase and direct Gemini locally. Publication, password reset completion and a live test of approvals by two independent accounts remain open. Email-bound review links require signed-in verified recipients. Anonymous interview submissions identify the bearer of the link only.
+The workspace uses live Supabase and direct Gemini locally. Publication and password reset completion remain open. Independent hosted approvals and handoff passed. Email-bound review links require signed-in verified recipients. Anonymous interview submissions identify the bearer of the link only.
 
 Alignment flags wording differences for review. It does not infer agreement. Acceptance criteria are linked human-authored entries. ImpactLens follows recorded dependency links and cannot infer missing dependencies or estimate cost. The ledger search covers the latest 200 entries. VisualScope generates editable text proposals linked to a requirement. It does not render a canvas or persist visual proposals.
 
@@ -8,7 +8,7 @@ APInex stays disabled. Its public documentation describes subscriptions for free
 
 PDF and DOCX stay unavailable. Supabase reported a leaked-password protection warning. Never interpret local tests as production approval.
 
-Older ScopeLock versions need a fresh snapshot to bring criteria into scope. ReadyCheck records human observations. It does not execute product tests or automatically certify a deliverable. The live owner test verified the blocked path and preserved retest history. Live two-account approval remains open.
+Older ScopeLock versions need a fresh snapshot to bring criteria into scope. ReadyCheck records human observations. It does not execute product tests or automatically certify a deliverable. The hosted two-account test verified both readiness states and preserved retest history.
 
 The alignment report uses transparent rules based on recorded wording and missing fields. It flags possible conflicts for human review. Confirmation records bind to exact statement IDs and cannot carry over to revised expectations. Confirmed wording does not automatically alter ScopeLock. Apply the agreed change to the draft, capture measurable criteria and save a new version for both approvals.
 

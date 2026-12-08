@@ -15,3 +15,7 @@ The existing Supabase project now records acceptance criteria frozen in new Scop
 ## Alignment confirmation and strict approval seats
 
 ScopeLock now reserves client intent approval for a verified client member. Owners and developers approve feasibility. The Alignment Engine shows exact recorded statements, possible wording conflicts and unanswered decisions. It provides clarification questions and records separate confirmations of the same proposed wording. Updating either statement makes the old proposal historical. Hosted migrations are applied. The complete two-account browser run still needs authorized disposable accounts. This milestone preserves direct Gemini and leaves APInex inactive.
+
+## Hosted core handoff verified
+
+Two disposable identities completed the real Chrome handoff with separate Supabase sessions. Unauthorized project access and both wrong-side approval attempts were denied. The final brief exported and readiness survived reload. Revising the draft left the approved version and two historical approvals intact. The original two accounts remain present.

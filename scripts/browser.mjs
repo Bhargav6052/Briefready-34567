@@ -142,7 +142,10 @@ import { chromium } from "playwright";
         await p.screenshot({ path: "docs/review.png", fullPage: true });
       }
       if (t === "BriefVoice") {
-        await p.getByText("Offline", { exact: true }).waitFor();
+        await p
+          .getByRole("status")
+          .filter({ hasText: /^Offline$/ })
+          .waitFor();
         await p.screenshot({ path: "docs/voice.png", fullPage: true });
       }
       if (t === "ScopeLock") {

@@ -25,3 +25,7 @@ Client and developer statements are independently role-gated. Differences in wor
 ## Version-linked acceptance verification
 
 A hosted Chrome test linked a measurable criterion to an accepted synthetic requirement, froze it in a ScopeLock snapshot and recorded pass/fail evidence in ReadyCheck. Refresh preserved the failure. A later passing retest preserved both historical results, and missing independent approvals kept the handoff blocked. The live test matrix still needs a successful two-account handoff.
+
+## Independent alignment confirmation
+
+Hosted approval-seat and alignment-resolution migrations are active. Isolated PostgreSQL tests pass for role-specific approvals, preventing one actor from representing both parties, and stale proposal rejection after a changed statement. The complete hosted two-account approval and successful handoff still require verified test identities.

@@ -19,3 +19,7 @@ ScopeLock now reserves client intent approval for a verified client member. Owne
 ## Hosted core handoff verified
 
 Two disposable identities completed the real Chrome handoff with separate Supabase sessions. Unauthorized project access and both wrong-side approval attempts were denied. The final brief exported and readiness survived reload. Revising the draft left the approved version and two historical approvals intact. The original two accounts remain present.
+
+## ImpactLens baseline comparison
+
+ScopeLock now compares requirement wording, review state, source evidence, blockers and dependency links. It follows downstream links from both snapshots and keeps excluded or rejected items outside the additional review list. Hosted Chrome showed an edited search requirement and its dependent display requirement. No data model or provider change was needed.

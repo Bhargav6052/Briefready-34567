@@ -15,3 +15,5 @@ The alignment report uses transparent rules based on recorded wording and missin
 Supabase documents leaked-password screening for Pro and above. The existing plan was not upgraded. Built-in email verification and the hosted minimum password floor remain in force. BriefReady registration and recovery now require 14 characters in the UI and existing passwords remain usable. Direct Auth callers follow configured Supabase policy, so the UI floor does not replace server-side leaked-password detection. Use unique passwords. Review hosted Auth limits and strength settings when dashboard access is restored.
 
 To upgrade an older snapshot, add measurable criteria to accepted requirements, save a new ScopeLock snapshot, obtain new independent approvals and record version-specific checks. The earlier snapshot and evidence remain immutable.
+
+ImpactLens compares the selected versions through recorded dependencies. It does not infer missing links or estimate time or cost. Advanced visual generation, customer validation, and public deployment remain open.

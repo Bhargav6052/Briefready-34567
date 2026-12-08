@@ -1,6 +1,7 @@
 "use client";
 import { LiveVoice } from "./live-voice";
 import { Communication } from "./communication";
+import { ImpactReport } from "./impact-report";
 import { Verification } from "./verification";
 import { Alignment } from "./alignment";
 import { useState, useEffect, lazy, Suspense, type FormEvent } from "react";
@@ -1025,6 +1026,7 @@ export default function Workspace({ section }: { section: string }) {
                       </article>
                     ))}
                   </div>
+                  <ImpactReport baseline={a} comparison={b} />
                   <h3>Changes</h3>
                   {a.notes !== b.notes && <p>Overview modified</p>}
                   <pre>

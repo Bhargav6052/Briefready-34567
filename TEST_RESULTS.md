@@ -82,3 +82,8 @@ The dedicated Supabase project retained its two original accounts and received t
 The owner and client were denied when attempting each other's approval seat. Both independently approved version 1. ReadyCheck withheld readiness after a failed observation, reached the ready verdict after a passing retest, and retained both attempts after refresh. Markdown export contained the approved requirement and original source. Changing the draft preserved the frozen version and approvals and withdrew the current ready verdict.
 
 An initial browser test filled the previous route's profile field because the new form was still loading. Waiting for the Start a project heading and the cloud submit control fixed the test. See docs/qa-handoff-ready.png for the passing state.
+
+## ImpactLens · 9 December 2026
+
+- 55 automated tests, TypeScript, ESLint, the clean production build, guest Chrome regression and dependency audit passed. The audit reported zero known vulnerabilities. Supabase still flags the existing leaked-password warning and private RLS notices.
+- Hosted Chrome used the same disposable developer account to record a dependency, save the baseline, edit the upstream requirement, and verify both direct change and downstream review in ScopeLock. A locator for the multiple select initially timed out. Scoping to the actual select inside its requirement card fixed the browser check. The focused run resumed the existing QA project. See docs/qa-impactlens.png.

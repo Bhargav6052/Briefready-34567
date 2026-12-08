@@ -99,6 +99,18 @@ describe.sequential("isolated PostgreSQL with test Auth claims", () => {
       ),
     );
     await db.exec(
+      readFileSync(
+        "supabase/migrations/20261208210233_approval_seats.sql",
+        "utf8",
+      ),
+    );
+    await db.exec(
+      readFileSync(
+        "supabase/migrations/20261208210620_alignment_resolution.sql",
+        "utf8",
+      ),
+    );
+    await db.exec(
       "grant usage on schema br to authenticated;grant execute on function br.core(text,jsonb) to authenticated;set role authenticated",
     );
   }, 30000);
@@ -291,6 +303,61 @@ describe.sequential("isolated PostgreSQL with test Auth claims", () => {
     ]);
     await run(a, "remove", { id, target: c });
   });
+  it("requires both sides to confirm the current wording and invalidates stale proposals", async () => {
+    const requirement = (await get()).project.items[0].id;
+    const rpc = async (name: string, user: string, op: string, b: object) => {
+      await db.query("select set_config('test.uid',$1,false)", [user]);
+      return (
+        await db.query<{
+          v: {
+            clientStatement: string;
+            developerStatement: string;
+            resolutions: { id: string; confirmations: { side: string }[] }[];
+          };
+        }>("select " + name + "($1,$2) v", [
+          op,
+          JSON.stringify({ id, requirement, ...b }),
+        ])
+      ).rows[0].v;
+    };
+    const resolve = (user: string, op: string, b: object = {}) =>
+      rpc("public.br_resolve_alignment", user, op, b);
+    const token = await invite("client");
+    await run(c, "join", { token });
+    const add = (user: string, kind: string, body: string) =>
+      rpc("public.br_alignment", user, "add", { kind, body });
+    await add(c, "client", "Include ISBN search");
+    await add(a, "developer", "Exclude ISBN search");
+    await expect(resolve(b, "list")).rejects.toThrow("denied");
+    const current = await resolve(a, "list");
+    const {
+      resolutions: [proposal],
+    } = await resolve(a, "propose", {
+      clientStatement: current.clientStatement,
+      developerStatement: current.developerStatement,
+      wording: "Search by title and ISBN.",
+    });
+    await resolve(a, "confirm", { resolution: proposal.id, side: "client" });
+    expect(
+      (await resolve(a, "list")).resolutions[0].confirmations.map(
+        (x) => x.side,
+      ),
+    ).toEqual(["developer"]);
+    await expect(
+      resolve(a, "confirm", { resolution: proposal.id }),
+    ).rejects.toThrow();
+    await resolve(c, "confirm", { resolution: proposal.id });
+    expect(
+      (await resolve(a, "list")).resolutions[0].confirmations,
+    ).toHaveLength(2);
+    await add(c, "client", "Title search only");
+    const revised = await resolve(a, "list");
+    expect(revised.clientStatement).not.toBe(current.clientStatement);
+    await expect(
+      resolve(a, "confirm", { resolution: proposal.id }),
+    ).rejects.toThrow("stale");
+    await run(a, "remove", { id, target: c });
+  });
   it("binds a client review link to its verified email and consumes it once", async () => {
     await get();
     const result = await db.query<{ v: { token: string } }>(
@@ -448,10 +515,11 @@ describe.sequential("isolated PostgreSQL with test Auth claims", () => {
         side,
       });
     await expect(approve(b, "developer")).rejects.toThrow();
-    await approve(a, "client");
-    await expect(approve(a, "developer")).rejects.toThrow();
-    await run(a, "role", { id, target: b, role: "developer" });
-    await approve(b, "developer");
+    await expect(approve(a, "client")).rejects.toThrow("denied");
+    await run(a, "role", { id, target: b, role: "client" });
+    await approve(b, "client");
+    await expect(approve(b, "developer")).rejects.toThrow();
+    await approve(a, "developer");
     expect((await get()).approvals).toHaveLength(2);
   });
   it("persists review and proposal decisions", async () => {

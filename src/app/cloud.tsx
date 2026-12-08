@@ -157,6 +157,10 @@ export function Account({ section }: { section: string }) {
               const email = v("email"),
                 password = v("password"),
                 origin = location.origin;
+              if ((register || recover) && password.length < 14)
+                throw Error(
+                  "Use at least 14 characters. A unique password from a password manager works best.",
+                );
               const result = reset
                 ? await auth!.resetPasswordForEmail(email, {
                     redirectTo: origin + "/recover",
@@ -197,7 +201,7 @@ export function Account({ section }: { section: string }) {
                 autoComplete={
                   register || recover ? "new-password" : "current-password"
                 }
-                minLength={register || recover ? 10 : 1}
+                minLength={register || recover ? 14 : 1}
                 required
               />
             </label>
@@ -644,7 +648,9 @@ export function Controls({
               needs a different account.
             </p>
             {["client", "developer"]
-              .filter((side) => owner || d.role === side)
+              .filter(
+                (side) => (owner && side === "developer") || d.role === side,
+              )
               .map((side) => (
                 <button
                   key={side}

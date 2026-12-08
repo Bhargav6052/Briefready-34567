@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { Resolution } from "./resolution";
 import { auth } from "./cloud";
 import type { Detail } from "../lib/contracts";
 
@@ -151,14 +152,6 @@ export function Alignment({
             Developer interpretation ·{" "}
             {developer?.body || "Awaiting developer input"}
           </p>
-          {client && developer && (
-            <p>
-              {client.body.trim().toLowerCase() ===
-              developer.body.trim().toLowerCase()
-                ? "The two entries use matching wording. Review and approve in ScopeLock."
-                : "The wording differs. Compare expected behavior, exclusions and measurable outcomes before approval."}
-            </p>
-          )}
           <p>
             Dependent requirements ·{" "}
             {impacted(project.items, selected)
@@ -166,6 +159,18 @@ export function Alignment({
               .join(", ") || "None recorded"}
           </p>
         </>
+      )}
+      {selectedRequirement && (
+        <Resolution
+          key={selected}
+          detail={d}
+          requirement={selected}
+          client={client}
+          developer={developer}
+          assigned={rows.some(
+            (x) => x.kind === "responsibility" && x.requirement === selected,
+          )}
+        />
       )}
       {!!permitted.length && !d.archived && (
         <form

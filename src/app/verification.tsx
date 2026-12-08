@@ -161,6 +161,15 @@ export function Verification({ detail: d }: { detail: Detail }) {
         Each snapshot freezes the linked criteria. Record observations against
         that version. Checks remain in history after a retest.
       </p>
+      {(missing.length > 0 || data?.newCriteria) && (
+        <p>
+          Add or review the linked criteria below, then{" "}
+          <a href={"/workspace?cloud=1&id=" + id + "&view=ScopeLock"}>
+            save a new ScopeLock snapshot
+          </a>
+          . The prior snapshot and its checks remain available.
+        </p>
+      )}
       <ul>
         {issues.map((x, i) => (
           <li key={i}>{x}</li>

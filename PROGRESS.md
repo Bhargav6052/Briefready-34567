@@ -11,3 +11,7 @@ Direct Gemini remains the active provider. Communication Bridge creates editable
 ## Version-linked verification milestone
 
 The existing Supabase project now records acceptance criteria frozen in new ScopeLock snapshots and immutable verification attempts. ReadyCheck shows missing criteria, outstanding results, unresolved scope and approval blockers. Older snapshots were not backfilled with later criteria. See FINAL_ROADMAP.md for the remaining priorities.
+
+## Alignment confirmation and strict approval seats
+
+ScopeLock now reserves client intent approval for a verified client member. Owners and developers approve feasibility. The Alignment Engine shows exact recorded statements, possible wording conflicts and unanswered decisions. It provides clarification questions and records separate confirmations of the same proposed wording. Updating either statement makes the old proposal historical. Hosted migrations are applied. The complete two-account browser run still needs authorized disposable accounts. This milestone preserves direct Gemini and leaves APInex inactive.

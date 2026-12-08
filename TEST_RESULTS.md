@@ -65,3 +65,10 @@ pnpm test:browser passed in isolated local Chrome. Public routes, health, mobile
 - 48 automated tests passed. The PostgreSQL suite checks frozen criteria, pending criteria added after a snapshot, denied writes by a nonmember, rejected cross-version writes, and append-only failed and passed observations.
 - Hosted Chrome verified a synthetic requirement, linked criterion, saved snapshot, failure after refresh, and both attempts in retest history. The UI withheld readiness without independent approvals. Screenshot captured in the browser test output.
 - The migration was applied to the designated BriefReady project as version 20261208205647. Both new tables enforce RLS and have no direct application grants. The security advisor reports the existing leaked-password protection warning and 12 informational deny-by-default notices.
+
+## Approval seats and alignment confirmation · 9 December 2026
+
+- Direct Gemini 3.5 Flash returned genuine structured analysis in Chrome after the contextual BriefBrain updates. Exact source evidence, reviewed import and reload passed. The synthetic result is captured in docs/analysis.png.
+- The test suite now has 53 tests. It verifies strict client and developer approval roles, isolated project access, evidence-backed classification, two confirmations of the same wording, stale proposal rejection, bounded body sizes and credential rejection before external AI calls.
+- Hosted migrations approval_seats and alignment_resolution were applied. The Supabase advisor reports one existing leaked-password warning and 14 informational private RLS notices.
+- scripts/handoff-browser.mjs exercises the full hosted positive and negative flow with separately authenticated QA identities. The dashboard session expired before the two fixtures could be provisioned. This script has not completed a live run. The earlier hosted guest analysis, link, version, verification and reload results remain separately verified.

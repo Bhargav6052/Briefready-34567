@@ -9,3 +9,9 @@ APInex stays disabled. Its public documentation describes subscriptions for free
 PDF and DOCX stay unavailable. Supabase reported a leaked-password protection warning. Never interpret local tests as production approval.
 
 Older ScopeLock versions need a fresh snapshot to bring criteria into scope. ReadyCheck records human observations. It does not execute product tests or automatically certify a deliverable. The live owner test verified the blocked path and preserved retest history. Live two-account approval remains open.
+
+The alignment report uses transparent rules based on recorded wording and missing fields. It flags possible conflicts for human review. Confirmation records bind to exact statement IDs and cannot carry over to revised expectations. Confirmed wording does not automatically alter ScopeLock. Apply the agreed change to the draft, capture measurable criteria and save a new version for both approvals.
+
+Supabase documents leaked-password screening for Pro and above. The existing plan was not upgraded. Built-in email verification and the hosted minimum password floor remain in force. BriefReady registration and recovery now require 14 characters in the UI and existing passwords remain usable. Direct Auth callers follow configured Supabase policy, so the UI floor does not replace server-side leaked-password detection. Use unique passwords. Review hosted Auth limits and strength settings when dashboard access is restored.
+
+To upgrade an older snapshot, add measurable criteria to accepted requirements, save a new ScopeLock snapshot, obtain new independent approvals and record version-specific checks. The earlier snapshot and evidence remain immutable.

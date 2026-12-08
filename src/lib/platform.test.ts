@@ -75,17 +75,23 @@ describe.sequential("isolated PostgreSQL with test Auth claims", () => {
       `create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email_confirmed_at timestamptz default now());create table auth.sessions(id uuid primary key,user_id uuid);create function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$;create function auth.jwt() returns jsonb language sql as $$select jsonb_build_object('session_id',current_setting('test.uid'))$$;insert into auth.users(id) values('${a}'),('${b}'),('${c}');insert into auth.sessions select id,id from auth.users;`,
     );
     await db.exec(
-      readFileSync("supabase/migrations/20261207000100_platform.sql", "utf8"),
+      readFileSync(
+        "supabase/migrations/20261208071928_briefready_platform.sql",
+        "utf8",
+      ),
     );
     await db.exec(
-      "grant execute on function public.br_core(text,jsonb) to authenticated;set role authenticated",
+      readFileSync("supabase/migrations/20261208124834_interviews.sql", "utf8"),
+    );
+    await db.exec(
+      "grant usage on schema br to authenticated;grant execute on function br.core(text,jsonb) to authenticated;set role authenticated",
     );
   }, 30000);
   afterAll(() => db.close());
   async function run(user: string, op: string, body: object = { id }) {
     await db.query("select set_config('test.uid',$1,false)", [user]);
     return (
-      await db.query<{ v: unknown }>("select public.br_core($1,$2) v", [
+      await db.query<{ v: unknown }>("select br.core($1,$2) v", [
         op,
         JSON.stringify(body),
       ])
@@ -120,7 +126,7 @@ describe.sequential("isolated PostgreSQL with test Auth claims", () => {
     await run(a, "list");
     expect((await db.query("select * from br.sources")).rows).toHaveLength(1);
     await db.exec(
-      "reset role;revoke usage on schema br from authenticated;set role authenticated",
+      "reset role;revoke select on br.members,br.sources,br.projects from authenticated;set role authenticated",
     );
   });
   it("records profile preferences, consent and pending deletion", async () => {
@@ -131,6 +137,27 @@ describe.sequential("isolated PostgreSQL with test Auth claims", () => {
       deletion_requested_at: expect.any(String),
       consents: [{ allowed: false }],
     });
+  });
+  it("rejects invalid evidence, absent flags and accepted deletion", async () => {
+    for (const patch of [
+      { quote: "" },
+      { quote: "  " },
+      { source: 99 },
+      { developer: undefined },
+      { client: true },
+    ])
+      await expect(
+        save({ ...project, items: [{ ...item, ...patch }] }),
+      ).rejects.toThrow();
+    await expect(save({ ...project, items: [] })).rejects.toThrow("immutable");
+    await expect(
+      run(a, "review", {
+        id,
+        revision: (await get()).revision,
+        category: "Scope",
+        decision: null,
+      }),
+    ).rejects.toThrow();
   });
   it("rejects stale writes and changed originals", async () => {
     await expect(run(a, "save", { id, revision: 0, project })).rejects.toThrow(
@@ -165,6 +192,41 @@ describe.sequential("isolated PostgreSQL with test Auth claims", () => {
     expect(d.files[0].filename).toBe("answer.txt");
     await expect(run(c, "get")).rejects.toThrow();
   });
+  it("isolates anonymous interview access and freezes submissions", async () => {
+    const p = (await get()).project;
+    await save({
+      ...p,
+      questions: [
+        ...p.questions,
+        { text: "Launch?", priority: 1, status: "Open" },
+      ],
+    });
+    const rpc = async (op: string, b: object) =>
+      (
+        await db.query<{ v: { token: string; rows: { id: string }[] } }>(
+          "select public.br_interview($1,$2) v",
+          [op, JSON.stringify(b)],
+        )
+      ).rows[0].v;
+    const { token } = await rpc("issue", { id });
+    await db.exec(
+      "set role anon;select set_config('test.uid','" + c + "',false)",
+    );
+    await expect(rpc("list", { id })).rejects.toThrow();
+    await expect(rpc("open", { token: "wrong" })).rejects.toThrow();
+    expect(await rpc("open", { token })).toEqual({ questions: ["Launch?"] });
+    await expect(rpc("submit", { token, answers: [] })).rejects.toThrow();
+    await rpc("submit", { token, answers: ["Next year"] });
+    await expect(
+      rpc("submit", { token, answers: ["Changed"] }),
+    ).rejects.toThrow();
+    await db.exec("set role authenticated");
+    await get();
+    const next = await rpc("issue", { id });
+    const target = (await rpc("list", { id })).rows[0].id;
+    await rpc("revoke", { id, target });
+    await expect(rpc("open", { token: next.token })).rejects.toThrow();
+  });
   it("freezes versions and restores by append", async () => {
     const p = (await get()).project;
     await save({ ...p, versions: [{ date, items: p.items, notes: "" }] });
@@ -194,6 +256,19 @@ describe.sequential("isolated PostgreSQL with test Auth claims", () => {
     await expect(run(c, "join", { token })).rejects.toThrow("denied");
     await run(c, "join", { token: await invite("client") });
     const current = await get();
+    await expect(
+      run(c, "save", {
+        id,
+        revision: current.revision,
+        project: {
+          ...current.project,
+          questions: current.project.questions.map((q) => ({
+            ...q,
+            priority: 3,
+          })),
+        },
+      }),
+    ).rejects.toThrow("denied");
     await expect(
       run(c, "save", {
         id,

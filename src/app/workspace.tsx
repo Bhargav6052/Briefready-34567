@@ -9,6 +9,8 @@ import {
   type Project,
   type Item,
 } from "../lib/project";
+import { Brain } from "./brain";
+import { blockers, handover } from "../lib/intelligence";
 import { call, Controls, watch } from "./cloud";
 import {
   detail,
@@ -276,7 +278,7 @@ export default function Workspace({ section }: { section: string }) {
                   ...data.projects,
                 ],
               },
-              link(id),
+              link(id, "BriefBrain"),
             );
           })}
         >
@@ -304,7 +306,7 @@ export default function Workspace({ section }: { section: string }) {
           <p>
             {cloud
               ? "This request will be stored in your account."
-              : "Text only. Local drafts are visible to anyone using this browser profile. No AI processing or uploads."}
+              : "Text only. Local drafts are visible to anyone using this browser profile. Gemini runs only when you explicitly request analysis."}
           </p>
           <button disabled={busy}>
             Create {cloud ? "cloud" : "local"} project →
@@ -723,11 +725,7 @@ export default function Workspace({ section }: { section: string }) {
           )}
           {["BriefBrain", "Requirements"].includes(t) && (
             <>
-              <p>
-                Manual review · AI analysis and automatic conflict detection are
-                unavailable.{" "}
-                <a href={link(p.id, "Discovery")}>Ask a question</a>
-              </p>
+              {t === "BriefBrain" && <Brain p={p} save={update} />}
               <div className="split">
                 <div>
                   {add}
@@ -886,6 +884,19 @@ export default function Workspace({ section }: { section: string }) {
               </form>
               <a href={link(p.id, "Requirements")}>Edit requirements →</a>
               <pre>{brief(p, cloud)}</pre>
+              <button onClick={() => download(handover(p), "development.md")}>
+                Export development Markdown
+              </button>
+              <button
+                onClick={() =>
+                  navigator.clipboard.writeText(handover(p)).then(
+                    () => say("Prompt copied."),
+                    () => say("Clipboard unavailable."),
+                  )
+                }
+              >
+                Copy coding prompt
+              </button>
               <div className="row">
                 <button
                   onClick={() =>
@@ -1016,6 +1027,14 @@ export default function Workspace({ section }: { section: string }) {
                 client confirmation. Applicability and overall readiness need
                 human review.
               </p>
+              <h3>
+                {blockers(p).length
+                  ? "Not ready for handoff"
+                  : "Recorded checks passed"}
+              </h3>
+              {blockers(p).map((x, i) => (
+                <p key={i}>{x}</p>
+              ))}
               <h3>Blockers and next actions</h3>
               {lines(active.filter((x) => x.block))}
               <p>

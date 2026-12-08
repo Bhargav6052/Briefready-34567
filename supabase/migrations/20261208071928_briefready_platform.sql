@@ -14,7 +14,7 @@ create table br.invitations(id uuid primary key default gen_random_uuid(),projec
 create index on br.invitations(project);
 create table br.sources(project uuid references br.projects on delete cascade,n int check(n>=0),body text not null check(length(trim(body))>0),actor uuid not null,created_at timestamptz default now(),primary key(project,n));
 create table br.attachments(project uuid,n int,filename text not null check(filename ~ '^[a-zA-Z0-9_-][a-zA-Z0-9_ .-]{0,90}\.txt$'),primary key(project,n),foreign key(project,n) references br.sources on delete cascade);
-create table br.requirements(project uuid references br.projects on delete cascade,id uuid,source int not null,quote text not null,detail jsonb not null,primary key(project,id),foreign key(project,source) references br.sources);
+create table br.requirements(project uuid references br.projects on delete cascade,id uuid,source int,quote text,check ((source is null and quote is null) or (source is not null and quote is not null and quote ~ '[^[:space:]]')),detail jsonb not null,primary key(project,id),foreign key(project,source) references br.sources);
 create table br.dependencies(project uuid,id uuid,needs uuid,primary key(project,id,needs),check(id<>needs),foreign key(project,id) references br.requirements on delete cascade,foreign key(project,needs) references br.requirements on delete cascade);
 create table br.questions(project uuid references br.projects on delete cascade,question text,status text not null,priority int not null,primary key(project,question));
 create table br.responses(project uuid,question text,source int not null,actor uuid not null,created_at timestamptz default now(),primary key(project,question),foreign key(project,question) references br.questions on delete cascade,foreign key(project,source) references br.sources on delete cascade);
@@ -22,7 +22,7 @@ create table br.deliverables(project uuid references br.projects on delete casca
 create table br.versions(project uuid references br.projects on delete cascade,n int,parent int generated always as (case when n>0 then n-1 end) stored, snapshot jsonb not null,actor uuid not null,created_at timestamptz default now(),primary key(project,n));
 alter table br.versions add column restored_from int, add foreign key(project,parent) references br.versions(project,n), add foreign key(project,restored_from) references br.versions(project,n);
 create table br.approvals(project uuid,n int,side text check(side in ('client','developer')),actor uuid not null,created_at timestamptz default now(),primary key(project,n,side),unique(project,n,actor),foreign key(project,n) references br.versions on delete cascade);
-create table br.assessments(project uuid references br.projects on delete cascade,category text,decision text check(decision in ('Pending','Reviewed','Blocked','Not applicable')),actor uuid not null,revision int not null,primary key(project,category));
+create table br.assessments(project uuid references br.projects on delete cascade,category text,decision text not null check(decision in ('Pending','Reviewed','Blocked','Not applicable')),actor uuid not null,revision int not null,primary key(project,category));
 create table br.consents(id uuid primary key default gen_random_uuid(),uid uuid references auth.users on delete cascade,purpose text not null,allowed boolean not null,created_at timestamptz default now());
 create index on br.consents(uid);
 create table br.requirement_history(project uuid references br.projects on delete cascade,revision int,actor uuid not null,items jsonb not null,created_at timestamptz default now(),primary key(project,revision));
@@ -50,9 +50,22 @@ do $$ declare t text; begin
  end loop;
 end $$;
 
+-- Only explicitly manual notes can omit evidence. Never store a fictitious source.
+create function br.check_item(x jsonb, sources jsonb) returns void
+language plpgsql immutable set search_path=pg_catalog,pg_temp as $$
+declare n integer:=(x->>'source')::integer; q text:=x->>'quote';
+begin
+ if x->'client' is distinct from 'false'::jsonb or x->'developer' is distinct from 'false'::jsonb then raise exception 'denied';end if;
+ if n is null or n<0 or n>=jsonb_array_length(sources) or q is null or
+    coalesce(x->>'text','') !~ '[^[:space:]]' then raise exception 'evidence';end if;
+ if x->'manual'='true'::jsonb then
+   if q<>'' then raise exception 'evidence';end if;
+ elsif q !~ '[^[:space:]]' or coalesce(strpos(sources->>n,q),0)=0 then raise exception 'evidence';end if;
+end $$;
+
 -- Reconcile editor state inside the locked project transaction. Immutable rows
 -- are compared before appending. Approvals are bound to frozen versions only.
-create function br.save(pid uuid,u uuid,actor_role text,old jsonb,d jsonb,filename text) returns void
+create function br.save(pid uuid,u uuid,actor_role text,old jsonb,d jsonb,filename text,restoring boolean default false) returns void
 language plpgsql set search_path=pg_catalog,br,pg_temp as $$
 declare x jsonb;y jsonb;i int;s int; q text; prior jsonb;
 begin
@@ -76,6 +89,7 @@ begin
  if exists(select from questions where project=pid and not exists(select from jsonb_array_elements(d->'questions') a where a->>'text'=question)) then raise exception 'immutable';end if;
  for x in select * from jsonb_array_elements(d->'questions') loop
  q:=x->>'text';if trim(q)='' or ((x->>'status' in ('Answered','Resolved')) is distinct from (x ? 'answer')) then raise exception 'invalid';end if;
+ if actor_role='client' and exists(select from questions where project=pid and question=q and priority<>(x->>'priority')::int) then raise exception 'denied';end if;
  insert into questions values(pid,q,x->>'status',(x->>'priority')::int) on conflict(project,question) do update set status=excluded.status,priority=excluded.priority;
  select source into s from responses where project=pid and question=q;
  if found then
@@ -88,15 +102,20 @@ begin
  if old->'items' is distinct from d->'items' then
  insert into requirement_history(project,revision,actor,items) select pid,revision+1,u,d->'items' from projects where id=pid;
  end if;
+ -- Keep accepted rows unless the owner explicitly restores a historical version.
+ if not (restoring and actor_role='owner') and exists(
+   select from requirements h where h.project=pid and h.detail->>'status'='Accepted'
+   and not exists(select from jsonb_array_elements(d->'items') a where (a->>'id')::uuid=h.id)
+ ) then raise exception 'immutable';end if;
  delete from requirements where project=pid;
  for x in select * from jsonb_array_elements(d->'items') loop
  s:=(x->>'source')::int;
- if trim(x->>'text')='' or (x->>'quote'<>'' and trim(x->>'quote')='') or s<0 or strpos(d->'sources'->>s,x->>'quote')=0 then raise exception 'evidence';end if;
+ perform br.check_item(x,d->'sources');
  select a into prior from jsonb_array_elements(old->'items') a where a->>'id'=x->>'id';
  -- Editor flags are personal guest annotations only. Server decisions use approvals.
  if x->'client' is distinct from 'false'::jsonb or x->'developer' is distinct from 'false'::jsonb then raise exception 'denied';end if;
- if prior->>'status'='Accepted' and (prior-array['block','status']) is distinct from (x-array['block','status']) and x->>'status'<>'Proposed' and not exists(select from versions v where v.project=pid and v.snapshot->'items'=d->'items') then raise exception 'immutable';end if;
- insert into requirements values(pid,(x->>'id')::uuid,s,x->>'quote',x);
+ if prior->>'status'='Accepted' and (prior-array['block','status']) is distinct from (x-array['block','status']) and x->>'status'<>'Proposed' and not restoring then raise exception 'immutable';end if;
+ insert into requirements values(pid,(x->>'id')::uuid,case when x->>'quote'<>'' then s end,nullif(x->>'quote',''),x);
  end loop;
  for x in select * from jsonb_array_elements(d->'items') loop
  for y in select * from jsonb_array_elements(x->'needs') loop
@@ -110,18 +129,19 @@ begin
  else
  if old is not null and (x->'items' is distinct from d->'items' or x->'notes' is distinct from d->'notes') then raise exception 'invalid';end if;
  for y in select * from jsonb_array_elements(x->'items') loop
- if (y->>'source')::int<0 or (y->>'quote'<>'' and trim(y->>'quote')='') or y->'client'<>'false' or y->'developer'<>'false' or coalesce(strpos(d->'sources'->>((y->>'source')::int),y->>'quote'),0)=0 then raise exception 'evidence';end if;
+ perform br.check_item(y,d->'sources');
  end loop;
  insert into versions(project,n,snapshot,actor) values(pid,i,x,u);
  end if;i:=i+1;end loop;
 end $$;
 
-create function public.br_core(op text,b jsonb) returns jsonb language plpgsql security definer
+create function br.core(op text,b jsonb) returns jsonb language plpgsql security definer
 set search_path=pg_catalog,br,pg_temp set statement_timeout='5s' as $$
 declare u uuid:=auth.uid();pid uuid:=(b->>'id')::uuid;r text;token text;inv invitations; p projects;d jsonb:=b->'project';target uuid:=(b->>'target')::uuid;result jsonb:='{}';
 begin
  if u is null or not exists(select from auth.sessions where id=(auth.jwt()->>'session_id')::uuid and user_id=u) or not exists(select from auth.users where id=u and email_confirmed_at is not null) then raise exception 'denied';end if;
  if octet_length(b::text)>1048576 then raise exception 'invalid';end if;
+ if op='review' and b->>'decision' is null then raise exception 'invalid';end if;
  if op='role' and (b->>'role' is null or b->>'role'='owner') then raise exception 'denied';end if;
  if op in ('account','profile','deletion','consent') then
  insert into profiles(uid) values(u) on conflict do nothing;
@@ -165,19 +185,19 @@ begin
  elsif op in ('get','create','join') then null;
  elsif p.archived or r='reader' then raise exception 'denied';
  elsif op='approve' then
- if b->>'side' is null or r not in ('owner',b->>'side') then raise exception 'denied';end if;
+ if b->>'side' is null or b->>'side' not in ('client','developer') or r not in ('owner',b->>'side') then raise exception 'denied';end if;
  insert into approvals(project,n,side,actor) values(pid,(b->>'n')::int,b->>'side',u);
  elsif op='review' then
  insert into assessments values(pid,b->>'category',b->>'decision',u,p.revision) on conflict(project,category) do update set decision=excluded.decision,actor=u,revision=p.revision;
  elsif op='propose' then insert into proposals(project,kind,body,actor) values(pid,'scope',to_jsonb(b->>'text'),u);
- elsif op='decide' and r='owner' then update proposals set status=b->>'status' where project=pid and id=target and status='Proposed';
+ elsif op='decide' and r='owner' and b->>'status' in ('Accepted','Rejected') then update proposals set status=b->>'status' where project=pid and id=target and status='Proposed';
  elsif op in ('save','restore') and r in ('owner','developer','client') then
  if op='restore' then
  if r='client' then raise exception 'denied';end if;
  select p.draft||jsonb_build_object('items',snapshot->'items','notes',snapshot->'notes','versions',(p.draft->'versions')||jsonb_build_array(snapshot)) into d from versions where project=pid and versions.n=(b->>'n')::int;
  if d is null then raise exception 'invalid';end if;
  end if;
- perform br.save(pid,u,r,p.draft,d,b->>'filename');
+ perform br.save(pid,u,r,p.draft,d,b->>'filename',op='restore');
  if op='restore' then update versions set restored_from=(b->>'n')::int where project=pid and versions.n=jsonb_array_length(d->'versions')-1;end if;
  update projects set draft=d where id=pid;
  else raise exception 'denied';end if;
@@ -197,4 +217,16 @@ begin
  'responses',coalesce((select jsonb_agg(a) from responses a where project=pid),'[]'),
  'proposals',coalesce((select jsonb_agg(a) from proposals a where project=pid),'[]')) from projects j where j.id=pid);
 end $$;
-revoke all on function public.br_core(text,jsonb) from public,anon,authenticated;
+revoke all on function br.core(text,jsonb) from public,anon,authenticated;
+
+revoke all on all tables in schema br from public,anon,authenticated;
+revoke all on all sequences in schema br from public,anon,authenticated;
+revoke all on all functions in schema br from public,anon,authenticated;
+alter default privileges in schema br revoke execute on functions from public;
+create index on br.workspace_members(uid);
+create index on br.requirements(project,source);
+create index on br.dependencies(project,needs);
+create index on br.responses(project,source);
+create index on br.versions(project,parent);
+create index on br.versions(project,restored_from);
+create index on br.ai_usage(project);

@@ -16,6 +16,7 @@ const item = z.strictObject({
   text: short,
   category,
   source: num,
+  manual: z.boolean().optional(),
   quote: z.string().max(65536),
   status: z.enum(["Proposed", "Unclear", "Accepted", "Rejected"]),
   client: z.boolean(),
@@ -76,7 +77,10 @@ export const project = snapshot
 export function transfer(input: Project) {
   const p = project.parse(input);
   for (const v of [p, ...p.versions])
-    for (const i of v.items) i.client = i.developer = false;
+    for (const i of v.items) {
+      i.client = i.developer = false;
+      if (i.quote === "") i.manual = true;
+    }
   return p;
 }
 export const filename = z

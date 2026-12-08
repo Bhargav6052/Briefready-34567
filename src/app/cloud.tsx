@@ -1,4 +1,5 @@
 "use client";
+import { interviewCall } from "./interview/client";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import { useEffect, useState, type FormEvent } from "react";
@@ -406,6 +407,9 @@ export function Controls({
   if (tab === "Participants")
     return (
       <>
+        {(owner || d.role === "developer") && (
+          <Interviews d={d} apply={apply} />
+        )}
         <h3>Project access</h3>
         {owner && (
           <>
@@ -640,4 +644,109 @@ export function Controls({
       </article>
     );
   return null;
+}
+
+function Interviews({
+  d,
+  apply,
+}: {
+  d: Detail;
+  apply: (op: Op, b: object) => void;
+}) {
+  const schema = z.array(
+    z.object({
+      id: z.uuid(),
+      expires: z.string(),
+      revoked: z.boolean(),
+      prompts: z.array(z.string()),
+      answers: z.array(z.string().nullable()).nullable(),
+    }),
+  );
+  const [rows, R] = useState<z.infer<typeof schema>>([]),
+    [link, L] = useState(""),
+    [msg, M] = useState("");
+  async function run(op: string, target?: string) {
+    try {
+      const id = d.project.id;
+      const result = await interviewCall(op, { id, target });
+      if (result.token) L(location.origin + "/interview#" + result.token);
+      if (op === "revoke") L("");
+      R(
+        schema.parse(
+          (op === "list" ? result : await interviewCall("list", { id })).rows,
+        ),
+      );
+      M("Interviews refreshed.");
+    } catch {
+      M(
+        "Could not complete this action. Check permissions and keep 1–15 open questions.",
+      );
+    }
+  }
+  return (
+    <article>
+      <h3>Client interviews</h3>
+      <p>
+        Share all currently open questions for one submission within 48 hours.
+        Anyone with the link can answer. Identity is unverified. Add follow-up
+        questions in Discovery and issue a fresh link.
+      </p>
+      {d.role === "owner" && (
+        <button onClick={() => run("issue")}>Create interview link</button>
+      )}{" "}
+      <button onClick={() => run("list")}>Review interviews</button>
+      {link && (
+        <label>
+          Share privately
+          <input readOnly value={link} onFocus={(e) => e.target.select()} />
+        </label>
+      )}
+      <p role="status">{msg}</p>
+      {rows.map((row) => (
+        <article key={row.id}>
+          Expires {row.expires} ·{" "}
+          {row.answers
+            ? "Submitted"
+            : row.revoked
+              ? "Revoked"
+              : "Awaiting response"}{" "}
+          {!row.answers && !row.revoked && d.role === "owner" && (
+            <button onClick={() => run("revoke", row.id)}>
+              Revoke interview
+            </button>
+          )}
+          {row.prompts.map((q, i) => {
+            const answer = row.answers?.[i],
+              p = d.project;
+            return (
+              <section key={q}>
+                <strong>{q}</strong>
+                <pre>{answer ?? "To be confirmed"}</pre>
+                {answer &&
+                  p.questions.some((x) => x.text === q && !x.answer) && (
+                    <button
+                      onClick={() =>
+                        apply("save", {
+                          project: {
+                            ...p,
+                            sources: [...p.sources, answer],
+                            questions: p.questions.map((x) =>
+                              x.text === q
+                                ? { ...x, status: "Answered", answer }
+                                : x,
+                            ),
+                          },
+                        })
+                      }
+                    >
+                      Record exact answer as evidence
+                    </button>
+                  )}
+              </section>
+            );
+          })}
+        </article>
+      ))}
+    </article>
+  );
 }

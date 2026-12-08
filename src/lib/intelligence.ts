@@ -1,12 +1,32 @@
 import { z } from "zod";
 import { categories, type Project } from "./project";
+import { PROJECT_CATEGORIES } from "./ai/prompts";
+import { rankQuestions } from "./ai/questions";
+
 const line = z.string().trim().min(1).max(1000);
+
 export const context = z.strictObject({
   consent: z.literal(true),
   sources: z.array(z.string().min(1).max(40000)).min(1).max(80),
   questions: z.array(line).max(100),
+  projectCategory: z.enum(PROJECT_CATEGORIES).optional(),
+  language: z.string().max(60).optional(),
+  confirmedSummary: z.array(line).max(30).optional(),
+  unclearSummary: z.array(line).max(20).optional(),
+  rejectedSummary: z.array(line).max(20).optional(),
+  answeredQuestions: z
+    .array(z.strictObject({ text: line, answer: z.string().min(1).max(4000) }))
+    .max(30)
+    .optional(),
+  deferredOrSkipped: z.array(line).max(20).optional(),
+  approvedVersionCount: z.int().nonnegative().max(150).optional(),
+  allowThirdPartyGateway: z.boolean().optional(),
 });
+
 export const analysis = z.strictObject({
+  objective: line.optional(),
+  targetUsers: line.optional(),
+  projectCategory: z.enum(PROJECT_CATEGORIES).optional(),
   brief: z.string().min(1).max(4000),
   requirements: z
     .array(
@@ -22,29 +42,46 @@ export const analysis = z.strictObject({
   missing: z.array(line).max(15),
   recommendations: z.array(line).max(8),
   deliverables: z.array(line).max(20),
+  acceptanceCriteria: z.array(line).max(15).optional(),
   questions: z
-    .array(z.strictObject({ text: line, priority: z.int().min(1).max(3) }))
+    .array(
+      z.strictObject({
+        text: line,
+        priority: z.int().min(1).max(3),
+        clientNote: z.string().trim().max(400).optional(),
+        developerNote: z.string().trim().max(400).optional(),
+      }),
+    )
     .max(6),
 });
+
+export const examplesSchema = z.strictObject({
+  explanation: z.string().trim().min(1).max(600),
+  examples: z.array(line).min(1).max(5),
+});
+
+export type AnalysisResult = z.infer<typeof analysis>;
+
 export function grounded(raw: unknown, sources: string[], asked: string[]) {
   const a = analysis.parse(raw),
     seen = new Set(asked.map(normalize));
   for (const x of a.requirements)
     if (!x.quote.trim() || !sources[x.source]?.includes(x.quote))
       throw Error("Evidence mismatch");
-  a.questions = a.questions
-    .filter((q) => {
-      const k = normalize(q.text);
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    })
-    .sort((x, y) => x.priority - y.priority);
+  const deduped = a.questions.filter((q) => {
+    const k = normalize(q.text);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  a.questions = rankQuestions(deduped).sort((x, y) => x.priority - y.priority);
   return a;
 }
+
 function normalize(s: string) {
   return s.toLowerCase().replace(/[\p{P}\s]/gu, "");
 }
+
 export function blockers(p: Project) {
   const active = p.items.filter((i) => i.status !== "Rejected"),
     issues: string[] = [];
@@ -75,6 +112,7 @@ export function blockers(p: Project) {
     if (!q.answer) issues.push("Unresolved · " + q.text);
   return issues;
 }
+
 export function handover(p: Project) {
   const confirmed = p.items.filter(
     (i) => i.status === "Accepted" && i.client && i.developer && !i.block,

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readBoundedBody } from "../../../lib/ai/request";
 import { redactSensitive } from "../../../lib/ai/privacy";
 import { buildBoundedContext } from "../../../lib/ai/context";
@@ -8,6 +9,10 @@ import {
 } from "../../../lib/ai/prompts";
 import { AIError } from "../../../lib/ai/types";
 import { analysis, context, grounded } from "../../../lib/intelligence";
+
+export const maxDuration = 60;
+const inProgress = new Set<string>();
+const MAX_ACTIVE_ANALYSES = 2;
 
 export async function POST(req: Request) {
   const out = (
@@ -55,6 +60,29 @@ export async function POST(req: Request) {
     approvedVersionCount: input.approvedVersionCount,
   });
 
+  const requestId = req.headers.get("BriefReady-Request-ID");
+  const requestKey =
+    requestId && /^[0-9a-f-]{36}$/.test(requestId) ? requestId : randomUUID();
+  if (inProgress.has(requestKey)) {
+    return out(
+      {
+        error:
+          "This request is already being analyzed. You can keep editing the draft.",
+      },
+      409,
+    );
+  }
+  if (inProgress.size >= MAX_ACTIVE_ANALYSES) {
+    return out(
+      {
+        error:
+          "BriefReady is busy. Try again shortly or keep editing manually.",
+      },
+      429,
+      { "Retry-After": "5" },
+    );
+  }
+  inProgress.add(requestKey);
   try {
     const result = await runStructuredTask({
       taskHint: "full_discovery_analysis",
@@ -103,7 +131,10 @@ export async function POST(req: Request) {
     );
   } catch (err) {
     if (err instanceof AIError) {
-      return out({ error: err.message, code: err.code }, err.status);
+      const headers: Record<string, string> = {};
+      if (err.retryAfterMs)
+        headers["Retry-After"] = String(Math.ceil(err.retryAfterMs / 1000));
+      return out({ error: err.message, code: err.code }, err.status, headers);
     }
     return out(
       {
@@ -112,5 +143,7 @@ export async function POST(req: Request) {
       },
       502,
     );
+  } finally {
+    inProgress.delete(requestKey);
   }
 }

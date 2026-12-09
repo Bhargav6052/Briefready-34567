@@ -5,12 +5,128 @@ import {
 } from "../types";
 import { estimateTokens } from "../usage";
 
+const quotaCooldowns = new Map<string, { until: number; error: AIError }>();
+const manual = "You can keep editing the brief manually.";
+
+function retryDelay(value: string | null): number {
+  if (!value) return 0;
+  const seconds = /^(\d+(?:\.\d+)?)(?:s)?$/.exec(value);
+  return (
+    Math.max(
+      0,
+      Math.min(
+        86_400_000,
+        seconds ? Number(seconds[1]) * 1000 : Date.parse(value) - Date.now(),
+      ),
+    ) || 0
+  );
+}
+
+export async function geminiResponseError(res: Response): Promise<AIError> {
+  if (res.status === 429 || res.status === 503) {
+    const body = await res.json().catch(() => null);
+    const details: unknown[] = Array.isArray(body?.error?.details)
+      ? body.error.details
+      : [];
+    const quotaIds = details
+      .flatMap((detail) => {
+        const entry = detail as {
+          "@type"?: string;
+          violations?: unknown[];
+        } | null;
+        if (
+          entry?.["@type"] !== "type.googleapis.com/google.rpc.QuotaFailure" ||
+          !Array.isArray(entry.violations)
+        )
+          return [];
+        return entry.violations.map((violation) => {
+          const value = violation as {
+            quotaId?: string;
+            quotaMetric?: string;
+          } | null;
+          return [value?.quotaId, value?.quotaMetric].join(" ");
+        });
+      })
+      .join(" ");
+    const delay = Math.max(
+      retryDelay(res.headers.get("retry-after")),
+      ...details.map((detail) => {
+        const entry = detail as {
+          "@type"?: string;
+          retryDelay?: unknown;
+        } | null;
+        return entry?.["@type"] ===
+          "type.googleapis.com/google.rpc.RetryInfo" &&
+          typeof entry.retryDelay === "string"
+          ? retryDelay(entry.retryDelay)
+          : 0;
+      }),
+    );
+    if (res.status === 503) {
+      return new AIError(
+        "PROVIDER_ERROR",
+        `Gemini is temporarily busy. ${manual}`,
+        503,
+        true,
+        "gemini",
+        delay || undefined,
+      );
+    }
+    const daily = /per.?day|daily/i.test(quotaIds);
+    const tokens = /tokens/i.test(quotaIds);
+    const requests = /per.?minute/i.test(quotaIds);
+    const message = daily
+      ? "Gemini’s free daily request limit has been reached. It resets at midnight Pacific time."
+      : tokens
+        ? "Gemini’s token limit has been reached. Wait a moment or try a shorter request."
+        : requests
+          ? "Gemini is receiving too many requests this minute. Try again shortly."
+          : "Gemini is temporarily limiting requests. Try again later.";
+    return new AIError(
+      "QUOTA_EXHAUSTED",
+      `${message} ${manual}`,
+      429,
+      !daily && delay > 0,
+      "gemini",
+      delay || (daily ? 60_000 : 15_000),
+    );
+  }
+  if ([400, 401, 403, 404].includes(res.status)) {
+    return new AIError(
+      "PROVIDER_ERROR",
+      `Gemini could not use the current configuration. ${manual}`,
+      502,
+      false,
+      "gemini",
+    );
+  }
+  return new AIError(
+    "PROVIDER_ERROR",
+    `Gemini is temporarily unavailable. ${manual}`,
+    502,
+    res.status >= 500,
+    "gemini",
+  );
+}
+
 export async function callGemini(
   apiKey: string,
   req: ProviderCallRequest,
 ): Promise<ProviderRawResult> {
   const modelId = req.model.replace(/^models\//, "");
   const started = Date.now();
+  const cooldown = quotaCooldowns.get(modelId);
+  if (cooldown && cooldown.until > started) {
+    throw new AIError(
+      cooldown.error.code,
+      cooldown.error.message,
+      429,
+      false,
+      "gemini",
+      cooldown.until - started,
+    );
+  }
+  quotaCooldowns.delete(modelId);
   const body: Record<string, unknown> = {
     systemInstruction: {
       parts: [{ text: req.systemInstruction }],
@@ -55,7 +171,7 @@ export async function callGemini(
         ? "Gemini request timed out. No changes saved."
         : "Gemini connection failed. No changes saved.",
       isTimeout ? 504 : 502,
-      true,
+      false,
       "gemini",
     );
   }
@@ -63,31 +179,14 @@ export async function callGemini(
   const latencyMs = Date.now() - started;
 
   if (!res.ok) {
-    if (res.status === 429) {
-      throw new AIError(
-        "QUOTA_EXHAUSTED",
-        "Gemini free quota or rate limit reached. Try again later or edit manually.",
-        429,
-        false,
-        "gemini",
-      );
+    const error = await geminiResponseError(res);
+    if (error.code === "QUOTA_EXHAUSTED" && error.retryAfterMs) {
+      quotaCooldowns.set(modelId, {
+        until: Date.now() + error.retryAfterMs,
+        error,
+      });
     }
-    if (res.status === 401 || res.status === 403 || res.status === 400) {
-      throw new AIError(
-        "PROVIDER_ERROR",
-        "Gemini rejected the request configuration.",
-        502,
-        false,
-        "gemini",
-      );
-    }
-    throw new AIError(
-      "PROVIDER_ERROR",
-      "Gemini service temporarily unavailable.",
-      502,
-      true,
-      "gemini",
-    );
+    throw error;
   }
 
   const payload = (await res.json()) as {

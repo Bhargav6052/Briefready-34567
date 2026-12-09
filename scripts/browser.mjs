@@ -3,7 +3,9 @@ import { chromium } from "playwright";
   const b = await chromium.launch({ channel: "chrome", headless: true });
   try {
     let errors = 0;
-    const p = await b.newPage({ baseURL: "http://127.0.0.1:3001" });
+    const p = await b.newPage({
+      baseURL: process.env.BR_BASE_URL || "http://127.0.0.1:3001",
+    });
     p.setDefaultTimeout(6500);
     p.on("response", (r) => {
       if (r.status() >= 400) errors++;

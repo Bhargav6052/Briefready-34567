@@ -52,6 +52,7 @@ export function GuidedWorkspace({
     [generated, G] = useState<AnalysisResult>(),
     [notice, N] = useState(""),
     [analyzing, A] = useState(false),
+    [retryAt, setRetryAt] = useState(0),
     [activeRequirement, R] = useState<string>();
   const started = useRef(false),
     inFlight = useRef(false);
@@ -97,7 +98,11 @@ export function GuidedWorkspace({
       (i) => i.status === "Accepted" && i.category !== "Exclusions",
     );
   async function analyze() {
-    if (inFlight.current) return;
+    if (inFlight.current || retryAt > Date.now()) return;
+    if (generated) {
+      S("Clarify");
+      return;
+    }
     inFlight.current = true;
     G(undefined);
     A(true);
@@ -106,17 +111,25 @@ export function GuidedWorkspace({
       const questions = project.questions.map((q) => q.text).slice(0, 100);
       const response = await fetch("/api/analyze", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "BriefReady-Request-ID": crypto.randomUUID(),
+        },
         body: JSON.stringify({
           consent: true,
           sources: project.sources,
           questions,
         }),
-        signal: AbortSignal.timeout(125000),
+        signal: AbortSignal.timeout(65_000),
       });
       const raw = await response.json();
-      if (!response.ok)
+      if (!response.ok) {
+        const waitSeconds = Number(response.headers.get("Retry-After"));
+        if (waitSeconds > 0 && waitSeconds <= 86_400) {
+          setRetryAt(Date.now() + waitSeconds * 1000);
+        }
         throw Error(raw.error || "Could not analyze the request.");
+      }
       const payload = Object.fromEntries(
         Object.entries(raw).filter(([key]) => key !== "_meta"),
       );
@@ -134,6 +147,11 @@ export function GuidedWorkspace({
       inFlight.current = false;
     }
   }
+  useEffect(() => {
+    if (!retryAt) return;
+    const timer = window.setTimeout(() => setRetryAt(0), retryAt - Date.now());
+    return () => window.clearTimeout(timer);
+  }, [retryAt]);
   useEffect(() => {
     if (started.current || !canEdit) return;
     started.current = true;
@@ -201,10 +219,14 @@ export function GuidedWorkspace({
                 <>
                   <p>
                     Get an evidence-backed draft and a short set of questions.
-                    Selecting this sends the saved sources to Google Gemini.
+                    This sends your saved sources to Google Gemini. Google may
+                    use free-tier inputs to improve its products.
                   </p>
-                  <button disabled={analyzing || busy} onClick={analyze}>
-                    Analyze request
+                  <button
+                    disabled={analyzing || busy || retryAt > 0}
+                    onClick={analyze}
+                  >
+                    {generated ? "View suggested brief" : "Analyze request"}
                   </button>
                 </>
               )}
@@ -393,7 +415,7 @@ export function GuidedWorkspace({
                   }}
                 />
               </details>
-              {detail && (
+              {detail && canEdit && (
                 <details>
                   <summary>Invite a client or review their answers</summary>
                   <Controls
@@ -411,15 +433,17 @@ export function GuidedWorkspace({
             <>
               <h2>Review and agree</h2>
               <p>
-                {agreed
-                  ? "Client and developer agreed on this version."
-                  : match >= 0 && detail
-                    ? "Ready for independent review."
-                    : agreementBlocked
-                      ? "Resolve the blockers below before requesting agreement."
-                      : "Review the draft before asking for agreement."}
+                {!detail
+                  ? "Edit, copy, or export your brief whenever it’s useful."
+                  : agreed
+                    ? "Client and developer agreed on this version."
+                    : match >= 0 && detail
+                      ? "Ready for independent review."
+                      : agreementBlocked
+                        ? "Resolve the blockers below before requesting agreement."
+                        : "Review the draft before asking for agreement."}
               </p>
-              {issueCount > 0 && (
+              {detail && issueCount > 0 && (
                 <p>
                   {issueCount} unanswered decision{issueCount === 1 ? "" : "s"}{" "}
                   still need attention.{" "}
@@ -429,13 +453,14 @@ export function GuidedWorkspace({
               {critical.length > 0 && (
                 <p>Blockers · {critical.map((i) => i.text).join(", ")}</p>
               )}
-              {!current.some(
-                (i) => i.status === "Accepted" && i.category !== "Exclusions",
-              ) && (
-                <p>
-                  Keep at least one requirement before requesting agreement.
-                </p>
-              )}
+              {detail &&
+                !current.some(
+                  (i) => i.status === "Accepted" && i.category !== "Exclusions",
+                ) && (
+                  <p>
+                    Keep at least one requirement before requesting agreement.
+                  </p>
+                )}
               <h3>Requirements to review</h3>
               {canEdit &&
                 current.some((i) => i.status === "Proposed" && !i.block) && (

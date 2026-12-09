@@ -259,6 +259,21 @@ describe.sequential("isolated PostgreSQL with test Auth claims", () => {
     const target = (await rpc("list", { id })).rows[0].id;
     await rpc("revoke", { id, target });
     await expect(rpc("open", { token: next.token })).rejects.toThrow();
+
+    const expired = await rpc("issue", { id });
+    await db.exec("reset role");
+    await db.query(
+      "update br.interviews set expires=clock_timestamp()-interval '1 second' where digest=sha256(convert_to($1,'UTF8'))",
+      [expired.token],
+    );
+    await db.exec("set role anon");
+    await expect(rpc("open", { token: expired.token })).rejects.toThrow(
+      "unavailable",
+    );
+    await expect(
+      rpc("submit", { token: expired.token, answers: ["Too late"] }),
+    ).rejects.toThrow("unavailable");
+    await db.exec("set role authenticated");
   });
   it("keeps perspectives independent and rejects unrelated requirement links", async () => {
     const d = await get(),

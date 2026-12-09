@@ -3,6 +3,13 @@
 **Product objective**
 Build understanding before you build software. Capture client intent before development, manage expectations as scope changes, and verify agreed deliverables at handoff.
 
+## Current release priorities · 9 December 2026
+
+1. Keep direct Gemini 3.5 Flash within its free-tier budget. Respect provider cooldowns and keep the manual brief usable during quota exhaustion.
+2. Verify Describe → Clarify → Review in a guest browser, including editable wording, clipboard copy, Markdown export and refresh. Repeat the hosted handoff with both disposable QA accounts when sign-in is available. Check interview submission, project isolation and version-bound independent approvals in that run.
+3. Check first-use friction with the current interface. Track synthetic browser time to a useful AI brief separately from first-time customer observation.
+4. Prepare the Vercel configuration in [Deployment and rollback](DEPLOYMENT.md). A public launch requires owner authorization, a plan suitable for the intended use, production callback verification and durable abuse protection. Keep voice, additional providers and diagram generation outside this release's critical path.
+
 ## Product direction · three-stage workspace
 
 Describe the project, clarify what matters, then review and agree. The default workspace keeps the live brief next to the current step. Project history, visual proposals, voice and technical tools remain available through context and disclosure. Invite account-free respondents for clarification and use verified accounts for independent agreement.

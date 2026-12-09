@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const base = "http://127.0.0.1:3001";
+const base = process.env.BR_BASE_URL || "http://127.0.0.1:3001";
 const env = process.env;
 if (
   env.BR_TEST_ONLY !== "yes" ||

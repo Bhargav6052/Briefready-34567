@@ -88,6 +88,7 @@ export class AIError extends Error {
     status: number,
     retryable = false,
     provider?: ProviderId,
+    readonly retryAfterMs?: number,
   ) {
     super(message);
     this.name = "AIError";

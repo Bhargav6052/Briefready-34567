@@ -37,7 +37,9 @@ export interface RunStructuredTaskOptions<T> {
   redactionCount?: number;
 }
 
-function toProviderJsonSchema(schema: z.ZodType<unknown>): Record<string, unknown> {
+function toProviderJsonSchema(
+  schema: z.ZodType<unknown>,
+): Record<string, unknown> {
   return JSON.parse(
     JSON.stringify(z.toJSONSchema(schema), (key, value) =>
       ["maxLength", "minLength", "maxItems", "$schema"].includes(key)
@@ -131,6 +133,8 @@ export async function runStructuredTask<T>(
       `Analysis limit reached. Retry in ${rate.retryAfterSeconds}s.`,
       429,
       false,
+      undefined,
+      rate.retryAfterSeconds * 1000,
     );
   }
 
@@ -144,6 +148,7 @@ export async function runStructuredTask<T>(
   );
 
   const jsonSchema = toProviderJsonSchema(opts.schema);
+  const deadline = Date.now() + (opts.timeoutMs ?? 50_000);
   let lastError: AIError | undefined;
 
   for (const provider of providers) {
@@ -181,26 +186,34 @@ export async function runStructuredTask<T>(
         opts.maxOutputTokens ?? 6000,
         spec.maxOutputTokens,
       );
-      const timeoutMs = opts.timeoutMs ?? 50_000;
+      const invoke = (prompt: string) =>
+        invokeProvider(
+          provider,
+          spec.id,
+          opts.systemInstruction,
+          prompt,
+          jsonSchema,
+          maxOutputTokens,
+          Math.max(1, deadline - Date.now()),
+        );
 
       let retries = 0;
       let raw;
       while (true) {
         try {
-          raw = await invokeProvider(
-            provider,
-            spec.id,
-            opts.systemInstruction,
-            opts.userPrompt,
-            jsonSchema,
-            maxOutputTokens,
-            timeoutMs,
-          );
+          raw = await invoke(opts.userPrompt);
           break;
         } catch (err) {
-          if (err instanceof AIError && err.retryable && retries < 1) {
+          const delay = err instanceof AIError ? (err.retryAfterMs ?? 400) : 0;
+          if (
+            err instanceof AIError &&
+            err.retryable &&
+            retries === 0 &&
+            delay <= 2_000 &&
+            Date.now() + delay + 1_000 < deadline
+          ) {
             retries++;
-            await new Promise((r) => setTimeout(r, 350));
+            await new Promise((resolve) => setTimeout(resolve, delay));
             continue;
           }
           throw err;
@@ -240,22 +253,18 @@ export async function runStructuredTask<T>(
           redactionCount: opts.redactionCount ?? 0,
         };
       } catch (validationErr) {
-        if (opts.repairPromptBuilder) {
+        if (
+          opts.repairPromptBuilder &&
+          retries === 0 &&
+          Date.now() + 1_000 < deadline
+        ) {
           const repairPrompt = opts.repairPromptBuilder(
             raw.text,
             validationErr instanceof Error
               ? validationErr.message
               : "Invalid structure or quote mismatch",
           );
-          const repairedRaw = await invokeProvider(
-            provider,
-            spec.id,
-            opts.systemInstruction,
-            repairPrompt,
-            jsonSchema,
-            maxOutputTokens,
-            timeoutMs,
-          );
+          const repairedRaw = await invoke(repairPrompt);
           try {
             const repairedData = validateRaw(repairedRaw.text);
             recordProviderSuccess(provider);
@@ -264,7 +273,8 @@ export async function runStructuredTask<T>(
               provider,
               model: spec.id,
               taskType,
-              inputTokens: raw.usage.inputTokens + repairedRaw.usage.inputTokens,
+              inputTokens:
+                raw.usage.inputTokens + repairedRaw.usage.inputTokens,
               outputTokens:
                 raw.usage.outputTokens + repairedRaw.usage.outputTokens,
               tokenSource: repairedRaw.usage.source,
@@ -336,8 +346,7 @@ export async function runStructuredTask<T>(
         recordUsage({
           timestamp: new Date().toISOString(),
           provider,
-          model:
-            provider === "gemini" ? env.GEMINI_MODEL : env.APINEX_MODEL,
+          model: provider === "gemini" ? env.GEMINI_MODEL : env.APINEX_MODEL,
           taskType,
           inputTokens: 0,
           outputTokens: 0,

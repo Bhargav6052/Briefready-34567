@@ -322,9 +322,18 @@ export default function Workspace({ section }: { section: string }) {
               : "Text only. Local drafts are visible to anyone using this browser profile. Gemini runs only when you explicitly request analysis."}
           </p>
           <label>
-            <input type="checkbox" name="analyze" value="yes" /> Analyze this
-            request with Google Gemini after saving
+            <input
+              type="checkbox"
+              name="analyze"
+              value="yes"
+              aria-describedby="analysis-privacy"
+            />{" "}
+            Analyze this request with Google Gemini after saving
           </label>
+          <p id="analysis-privacy">
+            Google may use free-tier inputs to improve its products. Share only
+            material you have permission to send.
+          </p>
           <button disabled={busy}>
             Create {cloud ? "cloud" : "local"} project →
           </button>

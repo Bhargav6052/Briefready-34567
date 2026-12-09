@@ -11,7 +11,7 @@ export function Communication({ project }: { project: Project }) {
     [busy, B] = useState(false);
   return (
     <details>
-      <summary>Communication Bridge and VisualScope</summary>
+      <summary>Communication Bridge</summary>
       <p>
         Draft a translation, clarification or proposed visual flow. A draft
         never changes project scope. Enter only text you can share with Google
@@ -69,9 +69,7 @@ export function Communication({ project }: { project: Project }) {
           <select value={mode} onChange={(e) => M(e.target.value)}>
             <option value="client">Explain to a client</option>
             <option value="developer">Clarify client feedback</option>
-            <option value="visual">
-              Propose wireframe, sitemap and journey
-            </option>
+            <option value="visual">Describe a visual concept</option>
           </select>
         </label>
         {mode === "visual" && (

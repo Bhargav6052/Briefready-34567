@@ -23,3 +23,9 @@ Two disposable identities completed the real Chrome handoff with separate Supaba
 ## ImpactLens baseline comparison
 
 ScopeLock now compares requirement wording, review state, source evidence, blockers and dependency links. It follows downstream links from both snapshots and keeps excluded or rejected items outside the additional review list. Hosted Chrome showed an edited search requirement and its dependent display requirement. No data model or provider change was needed.
+
+## Advanced visual and voice milestone
+
+VisualScope generates requirement-linked proposals, stores immutable versions and review notes in the dedicated Supabase project, and flags affected proposals when requirements change. BriefVoice retains the verified Gemini path and supports optional automatic turn detection and reviewed interview transcript capture. The Overview recommends a next action from actual project state. The Decision Ledger has an entry filter and ReadyCheck shows the current matching responsibility assignments.
+
+Launch preparation now covers environment, callbacks, monitoring, backups and rollback. Public publication was not authorized. See TEST_RESULTS.md for evidence and outstanding account and human-language checks.

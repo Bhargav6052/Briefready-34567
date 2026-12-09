@@ -514,6 +514,24 @@ export default function Workspace({ section }: { section: string }) {
       <button>Add proposal</button>
     </form>
   );
+  const nextAction = !active.length
+    ? {
+        tab: "BriefBrain",
+        text: "Turn the original request into a first draft",
+      }
+    : questions.length
+      ? { tab: "Discovery", text: "Resolve open clarification questions" }
+      : active.some((x) => x.block || x.status !== "Accepted")
+        ? {
+            tab: "Requirements",
+            text: "Review proposed requirements and blockers",
+          }
+        : !p.versions.length || active.some((x) => !x.client || !x.developer)
+          ? {
+              tab: "ScopeLock",
+              text: "Review a scope snapshot and its decisions",
+            }
+          : { tab: "ReadyCheck", text: "Check the evidence before handoff" };
   return (
     <section className="page work">
       {bar}
@@ -567,9 +585,13 @@ export default function Workspace({ section }: { section: string }) {
                   questions · {p.tasks.filter((x) => x.done).length}/
                   {p.tasks.length} deliverables complete
                 </p>
-                <a className="btn" href={link(p.id, "Discovery")}>
-                  Clarify the request →
-                </a>
+                <article className="project-next">
+                  <h4>Next action</h4>
+                  <p>{nextAction.text}</p>
+                  <a className="btn" href={link(p.id, nextAction.tab)}>
+                    Open {nextAction.tab} →
+                  </a>
+                </article>
                 {lines(active)}
                 <p>
                   Next decisions ·{" "}

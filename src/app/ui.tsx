@@ -102,9 +102,8 @@ export function Hero() {
             <em>you build.</em>
           </h1>
           <p>
-            Turn scattered client requests into clear, agreed project briefs.
-            Capture the details, resolve open questions, and define scope
-            together.
+            Start with the client’s own words. Resolve open questions, agree on
+            scope, and verify the handoff in one workspace.
           </p>
           <div className="row">
             <Link className="btn large" href="/new">
@@ -114,6 +113,10 @@ export function Hero() {
               ▷ &nbsp; Product tour
             </Link>
           </div>
+          <p className="hero-note">
+            Start with a pasted request. Guest editing and export are available
+            without an account.
+          </p>
           <div className="roles">
             <Link href="/new?mode=Client">I’m a client ↗</Link>{" "}
             <Link href="/new?mode=Developer">I’m a developer ↗</Link>

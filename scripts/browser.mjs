@@ -103,6 +103,7 @@ import { chromium } from "playwright";
     await p.waitForURL("**/workspace?**");
     const base = p.url().split("&")[0];
     for (const t of [
+      "Overview",
       "Discovery",
       "BriefBrain",
       "Requirements",
@@ -116,6 +117,14 @@ import { chromium } from "playwright";
     ]) {
       await p.goto(base + "&view=" + encodeURIComponent(t));
       await p.locator(".desk").waitFor();
+      if (t === "Overview") {
+        await p
+          .getByRole("heading", { name: "Next action", exact: true })
+          .waitFor();
+        await p
+          .getByRole("link", { name: "Open BriefBrain →", exact: true })
+          .waitFor();
+      }
       if (t === "Discovery") {
         await p.fill("[name=q]", "Which colour?");
         await p

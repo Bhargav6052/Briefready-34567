@@ -588,3 +588,11 @@ blockquote {
 .visual-edges {
   overflow-wrap: anywhere;
 }
+
+.hero .hero-note {
+  font-size: .92rem;
+  margin-block: 1rem .65rem;
+}
+.project-next {
+  margin-block: 1.15rem;
+}

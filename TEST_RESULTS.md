@@ -87,3 +87,11 @@ An initial browser test filled the previous route's profile field because the ne
 
 - 55 automated tests, TypeScript, ESLint, the clean production build, guest Chrome regression and dependency audit passed. The audit reported zero known vulnerabilities. Supabase still flags the existing leaked-password warning and private RLS notices.
 - Hosted Chrome used the same disposable developer account to record a dependency, save the baseline, edit the upstream requirement, and verify both direct change and downstream review in ScopeLock. A locator for the multiple select initially timed out. Scoping to the actual select inside its requirement card fixed the browser check. The focused run resumed the existing QA project. See docs/qa-impactlens.png.
+
+## Advanced product work · 9 December 2026
+
+- VisualScope hosted Chrome saved a linked wireframe, recorded approval, saved a child revision and found both after refresh. Changing a linked requirement flagged the original proposal while preserving its earlier review. Migration 20261208212854 is live in the dedicated project.
+- Real Gemini generation passed the website sitemap, e-commerce wireframe, mobile user journey and SaaS client/developer flow cases. Initial provider requests timed out on the larger graph schema. A compact indexed provider schema plus strict project ID and edge checks in the app passed. The mobile fixture checked viewport overflow. Screenshot in docs/qa-visualscope.png.
+- Communication Bridge passed both client-friendly explanations and developer clarification questions in Chrome. The browser edited the resulting drafts.
+- BriefVoice manual and automatic speech turns passed with the synthetic English audio fixture, genuine PCM output and transcription, and explicit reviewed-source storage. Screenshot in docs/voice-auto.png. This does not verify human languages or the complete voice-in-interview flow.
+- Latest package audit found zero known vulnerabilities. The hosted security advisor reports one existing leaked-password warning and 17 informational deny-by-default RLS notices. The full hosted two-account rerun for the current build awaits disposable sign-in.

@@ -78,7 +78,8 @@ export function Alignment({
     [msg, M] = useState("Opening records…"),
     [busy, B] = useState(false),
     [selected, S] = useState(""),
-    [query, Q] = useState("");
+    [query, Q] = useState(""),
+    [typeFilter, filterType] = useState("");
   const id = d.project.id,
     project = d.project;
   useEffect(() => {
@@ -114,10 +115,22 @@ export function Alignment({
   const relevant = rows.filter(
     (x) =>
       (!selected || x.requirement === selected) &&
+      (!typeFilter || x.kind === typeFilter) &&
       [x.body, labels[x.kind], x.assignee].some((v) =>
         v?.toLowerCase().includes(query.toLowerCase()),
       ),
   );
+  const assignments = new Map<string, (typeof rows)[number]>();
+  for (const entry of rows) {
+    if (
+      entry.kind !== "responsibility" ||
+      (selected && entry.requirement !== selected)
+    )
+      continue;
+    const key =
+      (entry.requirement || "project") + "::" + entry.body.trim().toLowerCase();
+    if (!assignments.has(key)) assignments.set(key, entry);
+  }
   return (
     <details>
       <summary>
@@ -242,6 +255,43 @@ export function Alignment({
         </form>
       )}
       <p role="status">{msg}</p>
+      {tab === "ReadyCheck" && (
+        <section>
+          <h4>Current responsibilities</h4>
+          <p>
+            The latest matching assignment is shown here. Earlier assignments
+            remain in the ledger.
+          </p>
+          {assignments.size ? (
+            <ul>
+              {[...assignments.values()].map((x) => (
+                <li key={x.id}>
+                  {x.requirement &&
+                    project.items.find((i) => i.id === x.requirement)
+                      ?.text}{" "}
+                  · {x.body} ·{" "}
+                  {d.members.find((m) => m.uid === x.assignee)?.role ||
+                    "Former participant"}{" "}
+                  {x.assignee}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No responsibilities recorded yet.</p>
+          )}
+        </section>
+      )}
+      <label>
+        Filter entries
+        <select value={typeFilter} onChange={(e) => filterType(e.target.value)}>
+          <option value="">All entry types</option>
+          {kinds.map((k) => (
+            <option value={k} key={k}>
+              {labels[k]}
+            </option>
+          ))}
+        </select>
+      </label>
       <label>
         Search recent records
         <input value={query} onChange={(e) => Q(e.target.value)} />

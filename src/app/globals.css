@@ -555,3 +555,36 @@ blockquote {
   padding: 12px;
   z-index: 5;
 }
+
+.visualscope {
+  margin-block: 1.25rem;
+}
+.visualscope summary {
+  font-weight: 650;
+}
+.visual-canvas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: .9rem;
+  padding: .9rem;
+  border: 1px solid currentColor;
+  border-radius: .75rem;
+  margin-block: 1rem;
+}
+.visual-node {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.visual-regions {
+  display: grid;
+  gap: .4rem;
+  margin-block: .75rem;
+}
+.visual-regions div {
+  border: 1px dashed currentColor;
+  padding: .5rem;
+  border-radius: .35rem;
+}
+.visual-edges {
+  overflow-wrap: anywhere;
+}

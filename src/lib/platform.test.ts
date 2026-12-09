@@ -111,6 +111,12 @@ describe.sequential("isolated PostgreSQL with test Auth claims", () => {
       ),
     );
     await db.exec(
+      readFileSync(
+        "supabase/migrations/20261208212854_visualscope.sql",
+        "utf8",
+      ),
+    );
+    await db.exec(
       "grant usage on schema br to authenticated;grant execute on function br.core(text,jsonb) to authenticated;set role authenticated",
     );
   }, 30000);
@@ -552,6 +558,96 @@ describe.sequential("isolated PostgreSQL with test Auth claims", () => {
       revision: (await get()).revision,
       archived: false,
     });
+  });
+  it("keeps reviewed visual versions immutable and rejects foreign requirements, parents and stale approvals", async () => {
+    const requirement = (await get()).project.items[0].id;
+    const node = {
+      id: "search",
+      label: "Search",
+      description: "Search screen",
+      requirements: [requirement],
+      blocks: ["Search box"],
+    };
+    const graph = { title: "Catalogue", nodes: [node], edges: [] };
+    const rpc = async (user: string, op: string, b: object) => {
+      await db.query("select set_config('test.uid',$1,false)", [user]);
+      return (
+        await db.query<{
+          v: {
+            versions: {
+              id: string;
+              graph: typeof graph;
+              stale: string[];
+              feedback: { kind: string }[];
+            }[];
+          };
+        }>("select public.br_visualscope($1,$2) v", [
+          op,
+          JSON.stringify({ id, ...b }),
+        ])
+      ).rows[0].v;
+    };
+    await expect(rpc(c, "list", {})).rejects.toThrow("denied");
+    await expect(
+      rpc(a, "publish", {
+        kind: "Wireframe",
+        graph: {
+          ...graph,
+          nodes: [{ ...node, requirements: [crypto.randomUUID()] }],
+        },
+      }),
+    ).rejects.toThrow("invalid requirement");
+    await expect(
+      rpc(a, "publish", {
+        kind: "Wireframe",
+        parent: crypto.randomUUID(),
+        graph,
+      }),
+    ).rejects.toThrow("invalid parent");
+    const original = (await rpc(a, "publish", { kind: "Wireframe", graph }))
+      .versions[0];
+    await rpc(b, "feedback", {
+      version: original.id,
+      kind: "Comment",
+      body: "Check catalogue filters",
+    });
+    await expect(
+      rpc(b, "publish", { kind: "Wireframe", graph }),
+    ).rejects.toThrow("denied");
+    await rpc(a, "feedback", {
+      version: original.id,
+      kind: "Approved",
+      body: "Approved for illustration",
+    });
+    const changed = await rpc(a, "publish", {
+      kind: "Wireframe",
+      parent: original.id,
+      graph: { ...graph, title: "Catalogue revision" },
+    });
+    expect(changed.versions.find((v) => v.id === original.id)).toMatchObject({
+      graph,
+      feedback: [{ kind: "Comment" }, { kind: "Approved" }],
+    });
+    const p = (await get()).project;
+    await save({
+      ...p,
+      items: p.items.map((i) =>
+        i.id === requirement
+          ? { ...i, text: "Changed requirement", status: "Proposed" }
+          : i,
+      ),
+    });
+    expect(
+      (await rpc(a, "list", {})).versions.find((v) => v.id === original.id)
+        ?.stale,
+    ).toEqual([requirement]);
+    await expect(
+      rpc(b, "feedback", {
+        version: original.id,
+        kind: "Approved",
+        body: "Stale",
+      }),
+    ).rejects.toThrow("stale");
   });
   it("revokes access, exports and deletes", async () => {
     await run(a, "remove", { id, target: b });

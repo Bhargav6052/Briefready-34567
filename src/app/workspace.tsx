@@ -1,6 +1,7 @@
 "use client";
 import { LiveVoice } from "./live-voice";
 import { Communication } from "./communication";
+import { VisualScope } from "./visualscope";
 import { ImpactReport } from "./impact-report";
 import { Verification } from "./verification";
 import { Alignment } from "./alignment";
@@ -735,6 +736,7 @@ export default function Workspace({ section }: { section: string }) {
                 <>
                   <Brain p={p} save={update} />
                   <Communication project={p} />
+                  <VisualScope project={p} detail={remote} />
                 </>
               )}
               {remote && <Alignment detail={remote} tab={t} />}

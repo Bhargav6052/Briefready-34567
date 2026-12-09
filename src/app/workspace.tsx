@@ -5,7 +5,7 @@ import { VisualScope } from "./visualscope";
 import { ImpactReport } from "./impact-report";
 import { Verification } from "./verification";
 import { Alignment } from "./alignment";
-import { useState, useEffect, lazy, Suspense, type FormEvent } from "react";
+import { useState, useEffect, Suspense, type FormEvent } from "react";
 import {
   transaction,
   brief,
@@ -25,7 +25,6 @@ import {
   type Op,
   type Detail,
 } from "../lib/contracts";
-const Voice = lazy(() => import("./voice"));
 const modes = ["Client", "Developer"],
   tabs = [
     "Overview",
@@ -882,12 +881,14 @@ export default function Workspace({ section }: { section: string }) {
                 project={p}
                 language={data.language}
                 save={(text) => update({ sources: [...p.sources, text] })}
+                propose={(text) =>
+                  update(
+                    { sources: [...p.sources, text] },
+                    link(p.id, "BriefBrain"),
+                  )
+                }
               />
-              <Voice project={p} cloud={cloud}>
-                {cloud ? (
-                  <Link href="/account">Account preferences</Link>
-                ) : null}
-              </Voice>
+              <a href={link(p.id, "Discovery")}>Continue in text</a>
             </Suspense>
           )}
           {t === "Brief" && (

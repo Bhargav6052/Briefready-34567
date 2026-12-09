@@ -17,10 +17,16 @@ function pcm(samples: Float32Array, rate: number) {
 }
 export function LiveVoice({
   project,
+  interviewContext,
+  interviewToken,
+  propose,
   language,
   save,
 }: {
-  project: Project;
+  project?: Project;
+  interviewContext?: string;
+  interviewToken?: string;
+  propose?: (s: string) => void;
   language: string;
   save: (s: string) => void;
 }) {
@@ -30,7 +36,9 @@ export function LiveVoice({
     [spokenLanguage, G] = useState(language),
     [session, A] = useState(false),
     [ready, H] = useState(false),
-    [recording, V] = useState(false);
+    [recording, V] = useState(false),
+    [automatic, setAutomatic] = useState(false);
+  const providerContext = project ? summary(project) : interviewContext || "";
   const toggle = useRef(() => {});
   const cleanup = useRef<() => void>(() => {});
   useEffect(() => () => cleanup.current(), []);
@@ -46,8 +54,7 @@ export function LiveVoice({
     H(false);
     V(false);
     S("Connecting…");
-    T("");
-    U("");
+
     const context = new AudioContext();
     const timer = window.setTimeout(() => {
       cleanup.current();
@@ -92,7 +99,9 @@ export function LiveVoice({
         body: JSON.stringify({
           consent: true,
           language: spokenLanguage,
-          context: summary(project),
+          context: providerContext,
+          automatic,
+          interviewToken,
         }),
       });
       const data = await response.json();
@@ -165,7 +174,7 @@ export function LiveVoice({
           return;
         }
         if (message.setupComplete) {
-          S("Ready to speak");
+          S(automatic ? "Listening" : "Ready to speak");
           H(true);
           input.connect(work);
           return;
@@ -200,7 +209,7 @@ export function LiveVoice({
           source.onended = () => {
             queued.delete(source);
             if (!queued.size && !ended)
-              S(capturing ? "Listening" : "Ready to speak");
+              S(capturing || automatic ? "Listening" : "Ready to speak");
           };
           const at = Math.max(next, context.currentTime);
           source.start(at);
@@ -210,7 +219,7 @@ export function LiveVoice({
       };
       work.port.onmessage = (e) => {
         if (
-          !capturing ||
+          (!capturing && !automatic) ||
           socket?.readyState !== WebSocket.OPEN ||
           socket.bufferedAmount > 65536
         )
@@ -238,7 +247,7 @@ export function LiveVoice({
       <p role="status">{status}</p>
       <details>
         <summary>Context sent with voice</summary>
-        <pre>{summary(project)}</pre>
+        <pre>{providerContext}</pre>
       </details>
       <label>
         Conversation language
@@ -260,12 +269,23 @@ export function LiveVoice({
           ))}
         </select>
       </label>
+      <label>
+        <input
+          type="checkbox"
+          disabled={session}
+          checked={automatic}
+          onChange={(e) => setAutomatic(e.target.checked)}
+        />{" "}
+        Detect speech turns automatically
+      </label>
       <button disabled={session} onClick={start}>
         Start voice conversation
       </button>{" "}
-      <button disabled={!ready} onClick={() => toggle.current()}>
-        {recording ? "Send audio turn" : "Speak"}
-      </button>
+      {!automatic && (
+        <button disabled={!ready} onClick={() => toggle.current()}>
+          {recording ? "Send audio turn" : "Speak"}
+        </button>
+      )}
       <button
         disabled={!session}
         onClick={() => {
@@ -294,8 +314,28 @@ export function LiveVoice({
         disabled={session || !transcript.trim()}
         onClick={() => save(transcript.trim())}
       >
-        Save reviewed transcript as source
+        {interviewToken
+          ? "Use reviewed transcript as answer"
+          : "Save reviewed transcript as source"}
       </button>
+      {propose && (
+        <button
+          disabled={session || !transcript.trim()}
+          onClick={() => propose(transcript.trim())}
+        >
+          Save transcript and open BriefBrain
+        </button>
+      )}
+      {!session && (transcript || assistant) && (
+        <button
+          onClick={() => {
+            T("");
+            U("");
+          }}
+        >
+          Clear unsaved transcript
+        </button>
+      )}
     </article>
   );
 }

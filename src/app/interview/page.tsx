@@ -1,15 +1,18 @@
 "use client";
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { LiveVoice } from "../live-voice";
 import { interviewCall } from "./client";
 export default function Interview() {
   const [qs, Q] = useState<string[]>([]),
     [answers, A] = useState<(string | null)[]>([]),
     [i, I] = useState(0),
     [msg, M] = useState("Opening invitation…"),
-    [done, D] = useState(false);
+    [done, D] = useState(false),
+    [token, setToken] = useState("");
   useEffect(() => {
     const token = location.hash.slice(1);
+    setToken(token);
     interviewCall("open", { token })
       .then((d) => {
         const q = z.array(z.string()).parse(d.questions);
@@ -48,6 +51,24 @@ export default function Interview() {
                   }
                 />
               </label>
+              {token && (
+                <details>
+                  <summary>Optional voice answer</summary>
+                  <LiveVoice
+                    key={i}
+                    language="Automatic"
+                    interviewToken={token}
+                    interviewContext={qs[i]}
+                    save={(text) =>
+                      A(
+                        answers.map((x, j) =>
+                          i === j ? text.slice(0, 4000) : x,
+                        ),
+                      )
+                    }
+                  />
+                </details>
+              )}
               <button
                 onClick={() => {
                   A(answers.map((x, j) => (j === i ? null : x)));

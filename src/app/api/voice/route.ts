@@ -14,6 +14,11 @@ const input = z.strictObject({
     "Telugu-English",
   ]),
   context: z.string().max(4000),
+  automatic: z.boolean().default(false),
+  interviewToken: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
 });
 let last = 0;
 export async function POST(req: Request) {
@@ -49,6 +54,30 @@ export async function POST(req: Request) {
       { error: "Remove credentials from the voice context before connecting." },
       400,
     );
+  if (data.interviewToken) {
+    try {
+      const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
+        key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+      if (!url || !key) throw Error();
+      const opened = await fetch(url + "/rest/v1/rpc/br_interview", {
+        method: "POST",
+        headers: { apikey: key, "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "open", b: { token: data.interviewToken } }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!opened.ok) throw Error();
+      const { questions } = z
+        .object({ questions: z.array(z.string()) })
+        .parse(await opened.json());
+      if (!questions.includes(data.context)) throw Error();
+    } catch {
+      return reply(
+        { error: "Interview invitation is unavailable. Continue in text." },
+        403,
+      );
+    }
+  }
   if (Date.now() - last < 10000)
     return reply({ error: "Wait a moment before reconnecting." }, 429);
   last = Date.now();
@@ -62,7 +91,9 @@ export async function POST(req: Request) {
     const setup = {
       model: "models/gemini-4-live",
       generationConfig: { responseModalities: ["AUDIO"] },
-      realtimeInputConfig: { automaticActivityDetection: { disabled: true } },
+      realtimeInputConfig: {
+        automaticActivityDetection: { disabled: !data.automatic },
+      },
       inputAudioTranscription: {},
       outputAudioTranscription: {},
       systemInstruction: {

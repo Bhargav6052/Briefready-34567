@@ -40,16 +40,21 @@ try {
   await page.click("form button");
   await page.getByRole("link", { name: "BriefVoice", exact: true }).click();
   await page.getByLabel("Conversation language").selectOption("English");
+  const automatic = process.env.BR_VOICE_AUTO === "yes";
+  if (automatic)
+    await page.getByLabel("Detect speech turns automatically").check();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Start voice conversation" }).click();
-  await page
-    .getByText("Ready to speak", { exact: true })
-    .waitFor({ timeout: 25000 });
-  await page.getByRole("button", { name: "Speak", exact: true }).click();
-  await new Promise((resolve) => setTimeout(resolve, 12500)); // Cover the known synthetic fixture duration.
-  await page
-    .getByRole("button", { name: "Send audio turn", exact: true })
-    .click();
+  if (!automatic) {
+    await page
+      .getByText("Ready to speak", { exact: true })
+      .waitFor({ timeout: 25000 });
+    await page.getByRole("button", { name: "Speak", exact: true }).click();
+    await new Promise((resolve) => setTimeout(resolve, 12500)); // Cover the known synthetic fixture duration.
+    await page
+      .getByRole("button", { name: "Send audio turn", exact: true })
+      .click();
+  }
   await page.waitForFunction(
     () =>
       /bookstore|catalogue|checkout/i.test(
@@ -75,7 +80,10 @@ try {
     .getByRole("button", { name: "Save reviewed transcript as source" })
     .click();
   await page.getByText("Saved in this browser.").waitFor();
-  await page.screenshot({ path: "docs/voice-live.png", fullPage: true });
+  await page.screenshot({
+    path: automatic ? "docs/voice-auto.png" : "docs/voice-live.png",
+    fullPage: true,
+  });
   console.log(
     "Browser microphone path, live PCM response and reviewed transcript save passed",
   );

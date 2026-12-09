@@ -309,7 +309,7 @@ export function GuidedWorkspace({
                   )}
                 </article>
               )}
-              {!questions.length && (
+              {!generated && !questions.length && (
                 <p>
                   No open questions. You can keep editing or review the brief.
                 </p>
@@ -461,7 +461,7 @@ export function GuidedWorkspace({
                     Keep at least one requirement before requesting agreement.
                   </p>
                 )}
-              <h3>Requirements to review</h3>
+              {current.length > 0 && <h3>Requirements to review</h3>}
               {canEdit &&
                 current.some((i) => i.status === "Proposed" && !i.block) && (
                   <button

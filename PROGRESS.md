@@ -35,3 +35,9 @@ Launch preparation now covers environment, callbacks, monitoring, backups and ro
 The default project entry now shows Describe, Clarify and Review beside the evolving brief. Creation can request a first Gemini analysis with one explicit checkbox. Suggestions remain draft material. The workspace presents high-priority questions first, allows optional skips, and provides voice, interviews and project details through disclosures. Review reuses a matching immutable snapshot and exposes only the appropriate approval action for each account. Existing detail links and records remain available.
 
 A display-name rename leaves the agreement intact. Material changes to notes or requirements require a new snapshot and appropriate approvals. No developer or client agreement is inferred by AI. See SIMPLIFICATION.md for the audit and design targets.
+
+## Core release verification · 9 December 2026
+
+The guided workspace keeps three stages and lets guests edit, copy and export through a provider denial. Gemini identified a daily free-tier request cap. The analysis route now honors provider cooldowns, limits concurrent requests and bounds retries and JSON repair to the request deadline. Review wording separates guest editing from agreement, and interview management is available to the project editing roles. The Vercel runbook covers the exact origin, Auth callbacks, server-only credentials and the limits of process-local abuse controls.
+
+The mobile audit caught an empty requirements heading and a “No open questions” notice below suggested questions. Those displays now follow the actual draft state. Adding generated suggestions remains a deliberate edit, with agreement available only on cloud projects.

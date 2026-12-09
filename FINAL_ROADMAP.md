@@ -3,6 +3,12 @@
 **Product objective**
 Build understanding before you build software. Capture client intent before development, manage expectations as scope changes, and verify agreed deliverables at handoff.
 
+## Product direction · three-stage workspace
+
+Describe the project, clarify what matters, then review and agree. The default workspace keeps the live brief next to the current step. Project history, visual proposals, voice and technical tools remain available through context and disclosure. Invite account-free respondents for clarification and use verified accounts for independent agreement.
+
+Measure consent and submit interactions, elapsed time to genuine AI output, and completion of review and export. Treat automated runs as engineering evidence. Recruit first-time participants for usability findings before public launch. Prioritize fixes that reduce effort or prevent misunderstandings before expanding features.
+
 ## Milestone order
 
 1. Close the evidence-first client–developer loop in the existing editor. Link testable criteria and verification evidence to immutable scope. Verify identity-bound review, independent approvals, and readiness end to end.

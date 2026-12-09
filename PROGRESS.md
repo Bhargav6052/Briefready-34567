@@ -29,3 +29,9 @@ ScopeLock now compares requirement wording, review state, source evidence, block
 VisualScope generates requirement-linked proposals, stores immutable versions and review notes in the dedicated Supabase project, and flags affected proposals when requirements change. BriefVoice retains the verified Gemini path and supports optional automatic turn detection and reviewed interview transcript capture. The Overview recommends a next action from actual project state. The Decision Ledger has an entry filter and ReadyCheck shows the current matching responsibility assignments.
 
 Launch preparation now covers environment, callbacks, monitoring, backups and rollback. Public publication was not authorized. See TEST_RESULTS.md for evidence and outstanding account and human-language checks.
+
+## Three-stage workspace
+
+The default project entry now shows Describe, Clarify and Review beside the evolving brief. Creation can request a first Gemini analysis with one explicit checkbox. Suggestions remain draft material. The workspace presents high-priority questions first, allows optional skips, and provides voice, interviews and project details through disclosures. Review reuses a matching immutable snapshot and exposes only the appropriate approval action for each account. Existing detail links and records remain available.
+
+A display-name rename leaves the agreement intact. Material changes to notes or requirements require a new snapshot and appropriate approvals. No developer or client agreement is inferred by AI. See SIMPLIFICATION.md for the audit and design targets.

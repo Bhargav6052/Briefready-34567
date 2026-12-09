@@ -10,6 +10,10 @@ try {
   await p.fill("[name=name]", "Bookstore discovery");
   await p.fill("[name=idea]", source);
   await p.click("form button");
+  await p.waitForURL("**/workspace?**");
+  const legacy = new URL(p.url());
+  legacy.searchParams.set("view", "BriefBrain");
+  await p.goto(legacy.href);
   p.once("dialog", (d) => d.accept());
   const response = p.waitForResponse((r) => r.url().endsWith("/api/analyze"), {
     timeout: 70000,

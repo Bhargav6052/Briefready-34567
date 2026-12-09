@@ -38,7 +38,10 @@ try {
   await page.fill("[name=name]", "Synthetic voice QA");
   await page.fill("[name=idea]", "A searchable bookstore catalogue.");
   await page.click("form button");
-  await page.getByRole("link", { name: "BriefVoice", exact: true }).click();
+  await page.waitForURL("**/workspace?**");
+  const legacy = new URL(page.url());
+  legacy.searchParams.set("view", "BriefVoice");
+  await page.goto(legacy.href);
   await page.getByLabel("Conversation language").selectOption("English");
   const automatic = process.env.BR_VOICE_AUTO === "yes";
   if (automatic)

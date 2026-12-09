@@ -98,3 +98,11 @@ An initial browser test filled the previous route's profile field because the ne
 
 - The screen-hierarchy example also passed with genuine Gemini in Chrome. The provider returned HTTP 429 twice for the remaining dependency example. The separate recorded-link dependency diagram passed in Chrome, including the empty-link state, and automated tests verify real links and omitted out-of-selection links. The suite now has 58 tests.
 - A clean Git archive build passed without the parallel voice files or local credentials. The tracked credential pattern scan found zero matches. The Supabase performance advisor returned eight informational unused-index findings and every private application table had RLS enabled.
+
+## Three-stage workspace · 9 December 2026
+
+- 61 automated tests passed. New tests cover optional skips, critical questions, unchanged approval scope after a display rename, and suggested requirements without implied sign-off. TypeScript and ESLint passed.
+- Chrome verified the mobile guest path from creation to clarification, optional skip, brief export, and reload. The manual fixture completed in about 1.4 seconds in a local automated run. This is a smoke test, not a human usability measurement.
+- With the explicit Gemini checkbox selected, the browser automatically requested analysis after the create action. The real provider returned HTTP 429. The UI displayed the provider limit and the same project remained editable and exportable. The fallback run took about 1.9 seconds. This run does not establish time to useful AI output.
+- The desktop and mobile browser regression and production build passed. The dependency audit reported zero known vulnerabilities.
+- The hosted harness now checks the consolidated client and developer approval controls. Running it again requires two usable disposable accounts. Earlier hosted evidence remains valid for the previously tested version. No fresh-customer usability results are claimed.

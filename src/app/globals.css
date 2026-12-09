@@ -596,3 +596,32 @@ blockquote {
 .project-next {
   margin-block: 1.15rem;
 }
+
+.guided-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  margin-block: 1rem;
+}
+.guided-stages [aria-current="step"] {
+  background: #67283b;
+  border-color: #67283b;
+  color: #fff;
+}
+.guided-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+.guided-columns > * { min-width: 0; overflow-wrap: anywhere; }
+.guided-columns aside {
+  padding: 1.25rem;
+  border: 1px solid #d9d0c5;
+  border-radius: .8rem;
+  background: #fcfaf5;
+}
+.guided-columns details { margin-block: .8rem; }
+@media (max-width: 800px) {
+  .guided-columns { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+}

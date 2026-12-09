@@ -1,3 +1,4 @@
+import { isBlockingQuestion } from "./guided";
 import { z } from "zod";
 import { categories, type Project } from "./project";
 import { PROJECT_CATEGORIES } from "./ai/prompts";
@@ -109,7 +110,7 @@ export function blockers(p: Project) {
     )
       issues.push((i.block ? "Critical blocker · " : "Review · ") + i.text);
   for (const q of p.questions)
-    if (!q.answer) issues.push("Unresolved · " + q.text);
+    if (isBlockingQuestion(q)) issues.push("Unresolved · " + q.text);
   return issues;
 }
 

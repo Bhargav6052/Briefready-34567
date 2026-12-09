@@ -49,6 +49,10 @@ try {
     await page
       .getByRole("button", { name: "Create local project →", exact: true })
       .click();
+    await page.waitForURL("**/workspace?**");
+    const legacy = new URL(page.url());
+    legacy.searchParams.set("view", "Requirements");
+    await page.goto(legacy.href);
     await page.fill("[name=text]", source);
     await page.fill("[name=quote]", source);
     await page

@@ -28,7 +28,11 @@ export default function Interview() {
   }, []);
   return (
     <section className="page prose">
-      <h1>Project interview</h1>
+      <h1>Help clarify the project</h1>
+      <p>
+        Answer what you know. You can leave an answer open and review everything
+        before sending. No account is needed for these questions.
+      </p>
       <p role="status">{msg}</p>
       {!done && qs.length > 0 && (
         <>
@@ -37,7 +41,7 @@ export default function Interview() {
             {i < qs.length
               ? "Question " + (i + 1) + " of " + qs.length
               : "Review your answers"}{" "}
-            · Answers stay here until submission. Keep this tab open.
+            · Keep this tab open until you send your answers.
           </p>
           {i < qs.length ? (
             <>

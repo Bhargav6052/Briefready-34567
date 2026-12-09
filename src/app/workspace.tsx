@@ -1,4 +1,5 @@
 "use client";
+import { GuidedWorkspace } from "./guided-workspace";
 import { LiveVoice } from "./live-voice";
 import { Communication } from "./communication";
 import { VisualScope } from "./visualscope";
@@ -79,7 +80,7 @@ function form(fn: (v: (k: string) => string) => void) {
     fn((k) => String(f.get(k) ?? ""));
   };
 }
-function link(id: string, t = tabs[0]) {
+function link(id: string, t?: string) {
   return (
     "/workspace?" +
     (new URLSearchParams(location.search).get("cloud") === "1"
@@ -87,8 +88,7 @@ function link(id: string, t = tabs[0]) {
       : "") +
     "id=" +
     id +
-    "&view=" +
-    encodeURIComponent(t)
+    (t ? "&view=" + encodeURIComponent(t) : "")
   );
 }
 function lines(items: Item[]) {
@@ -166,7 +166,7 @@ export default function Workspace({ section }: { section: string }) {
     });
   }
   async function apply(op: Op, b: object, go?: string) {
-    if (busy) return;
+    if (busy) return false;
     lock(true);
     try {
       const payload = {
@@ -190,10 +190,12 @@ export default function Workspace({ section }: { section: string }) {
       if (op !== "delete") accept(detail.parse(result));
       say("Saved to your account.");
       if (go) location.assign(go);
+      return true;
     } catch (e) {
       say(
         e instanceof Error ? e.message : "Save failed. Reload before retrying.",
       );
+      return false;
     } finally {
       lock(false);
     }
@@ -214,16 +216,18 @@ export default function Workspace({ section }: { section: string }) {
       if (!project) return apply("delete", {}, "/account");
       return apply(remote ? "save" : "create", { id: project.id, project }, go);
     }
-    if (busy) return;
+    if (busy) return false;
     lock(true);
     try {
       set(await transaction(next));
       say("Saved in this browser.");
       if (go) location.assign(go);
+      return true;
     } catch {
       say(
         "Could not save. Copy your edits, then reload to check for newer changes or storage limits.",
       );
+      return false;
     } finally {
       lock(false);
     }
@@ -265,6 +269,9 @@ export default function Workspace({ section }: { section: string }) {
             if (!v("name").trim() || !v("idea").trim())
               return say("Enter a title and a request.");
             const id = cloud ? creation : crypto.randomUUID();
+            if (v("analyze") === "yes")
+              sessionStorage.setItem("briefready:analyze-once:" + id, "yes");
+            else sessionStorage.removeItem("briefready:analyze-once:" + id);
             save(
               {
                 ...data,
@@ -284,7 +291,7 @@ export default function Workspace({ section }: { section: string }) {
                   ...data.projects,
                 ],
               },
-              link(id, "BriefBrain"),
+              link(id),
             );
           })}
         >
@@ -314,6 +321,10 @@ export default function Workspace({ section }: { section: string }) {
               ? "This request will be stored in your account."
               : "Text only. Local drafts are visible to anyone using this browser profile. Gemini runs only when you explicitly request analysis."}
           </p>
+          <label>
+            <input type="checkbox" name="analyze" value="yes" /> Analyze this
+            request with Google Gemini after saving
+          </label>
           <button disabled={busy}>
             Create {cloud ? "cloud" : "local"} project →
           </button>
@@ -405,6 +416,24 @@ export default function Workspace({ section }: { section: string }) {
         projects: data.projects.map((x) => (x === p ? { ...p, ...patch } : x)),
       },
       go,
+    );
+  if (!url.has("view"))
+    return (
+      <section className="page work">
+        {bar}
+        <h1>{p.name}</h1>
+        <GuidedWorkspace
+          key={p.id}
+          project={p}
+          detail={remote}
+          busy={busy}
+          status={msg}
+          save={update}
+          apply={apply}
+          advanced={(view) => link(p.id, view)}
+          exportBrief={(text) => download(text, "project-brief.txt")}
+        />
+      </section>
     );
   const edit = (item: Item, patch: Partial<Item>) =>
     update({
@@ -554,6 +583,9 @@ export default function Workspace({ section }: { section: string }) {
           ? "Version approvals are recorded in ScopeLock."
           : "Local decisions are unverified."}
       </div>
+      <p>
+        <a href={link(p.id)}>Back to the guided workspace</a>
+      </p>
       <div className="desk">
         <nav aria-label="Project">
           {tabs.map((x) => (

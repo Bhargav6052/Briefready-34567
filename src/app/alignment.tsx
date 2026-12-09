@@ -69,15 +69,17 @@ export function Alignment({
   detail: d,
   tab,
   onRecorded,
+  initialRequirement,
 }: {
   detail: Detail;
   tab: string;
   onRecorded?: () => void;
+  initialRequirement?: string;
 }) {
   const [rows, R] = useState<z.infer<typeof list>["rows"]>([]),
     [msg, M] = useState("Opening records…"),
     [busy, B] = useState(false),
-    [selected, S] = useState(""),
+    [selected, S] = useState(initialRequirement || ""),
     [query, Q] = useState(""),
     [typeFilter, filterType] = useState("");
   const id = d.project.id,

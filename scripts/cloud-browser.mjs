@@ -40,6 +40,9 @@ try {
   await a.fill("[name=idea]", "A blue shop");
   await a.click("form button");
   await a.getByRole("heading", { name }).waitFor();
+  const legacy = new URL(a.url());
+  legacy.searchParams.set("view", "Overview");
+  await a.goto(legacy.href);
   const url = a.url();
   stage = "isolation";
   await b.goto(url);

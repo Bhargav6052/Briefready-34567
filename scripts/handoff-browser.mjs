@@ -210,6 +210,9 @@ try {
     await b.getByText(/Access denied/).waitFor();
     assert.equal((await rpc(client, "get", { id })).status(), 403);
 
+    const legacy = new URL(a.url());
+    legacy.searchParams.set("view", "BriefBrain");
+    await a.goto(legacy.href);
     stage("genuine BriefBrain and authorized interview");
     const provider = a.waitForResponse(
       (r) => r.url().endsWith("/api/analyze"),
@@ -341,12 +344,27 @@ try {
       ).status(),
       403,
     );
-    await button(a, "Approve version 1 as developer").click();
+    const legacyScope = a.url();
+    const guidedReview = new URL(legacyScope);
+    guidedReview.searchParams.delete("view");
+    guidedReview.searchParams.set("stage", "Review");
+    await a.goto(guidedReview.href);
+    await button(a, "Confirm the scope is feasible").waitFor();
+    assert.equal(await button(a, "Agree to the project scope").count(), 0);
+    await button(a, "Confirm the scope is feasible").click();
     await saved(a);
-    await b.goto(a.url());
-    await button(b, "Approve version 1 as client").click();
+    await b.goto(guidedReview.href);
+    await button(b, "Agree to the project scope").waitFor();
+    assert.equal(await button(b, "Confirm the scope is feasible").count(), 0);
+    await button(b, "Agree to the project scope").click();
     await saved(b);
-    await a.reload();
+    await a.goto(guidedReview.href);
+    await a
+      .getByText("Client and developer agreed on this version.", {
+        exact: true,
+      })
+      .waitFor();
+    await a.goto(legacyScope);
     await tab(a, "ReadyCheck");
 
     stage("verification, readiness, export and refresh");

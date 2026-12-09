@@ -7,11 +7,9 @@ try {
   await page.fill("[name=name]", "Communication QA");
   await page.fill("[name=idea]", "A bookstore wants catalogue search.");
   await page.getByRole("button", { name: "Create local project →" }).click();
-  const section = page
-    .locator("details")
-    .filter({
-      has: page.locator("summary", { hasText: /^Communication Bridge$/ }),
-    });
+  const section = page.locator("details").filter({
+    has: page.locator("summary", { hasText: /^Communication Bridge$/ }),
+  });
   await section.locator("summary").click();
   for (const [mode, source] of [
     [

@@ -6,6 +6,7 @@ import type { Detail } from "../lib/contracts";
 import type { Project } from "../lib/project";
 import {
   visualKinds,
+  recordedDependencyGraph,
   visualKind,
   visualGraph,
   validateVisual,
@@ -232,6 +233,27 @@ export function VisualScope({
           >
             Start editable diagram
           </button>
+          {kind === "Feature dependency" && (
+            <button
+              disabled={busy || !selected.length}
+              onClick={() =>
+                run(async () => {
+                  const graph = recordedDependencyGraph(
+                    choices.filter((i) => selected.includes(i.id)),
+                  );
+                  D(graph);
+                  P(null);
+                  M(
+                    graph.edges.length
+                      ? "Recorded dependencies loaded."
+                      : "No dependency links are recorded between these requirements.",
+                  );
+                })
+              }
+            >
+              Build from recorded links
+            </button>
+          )}
         </>
       )}
       {!!history.length && (

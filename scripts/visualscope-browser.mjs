@@ -22,10 +22,23 @@ const fixtures = [
     "Client and developer flow",
     "A client portal needs to collect design feedback and show developers which requests are awaiting review.",
   ],
+  [
+    "Screen map",
+    "Screen hierarchy",
+    "A cinema booking app needs a film listing, showtime selection and an order summary.",
+  ],
+  [
+    "Dependencies",
+    "Feature dependency",
+    "The analytics dashboard requires account login, an initial data import, and a completed background aggregation before showing metrics.",
+  ],
 ];
 const browser = await chromium.launch({ channel: "chrome" });
 try {
-  for (const [name, kind, source] of fixtures) {
+  for (const [name, kind, source] of fixtures.filter(
+    ([name]) =>
+      !process.env.BR_VISUAL_CASE || name === process.env.BR_VISUAL_CASE,
+  )) {
     const page = await browser.newPage({
       baseURL: "http://127.0.0.1:3001",
       viewport: { width: name === "Mobile" ? 390 : 1280, height: 900 },
@@ -54,6 +67,29 @@ try {
     const ids = await pane
       .getByRole("listbox", { name: "Source requirements", exact: true })
       .selectOption({ label: source });
+    if (
+      kind === "Feature dependency" &&
+      process.env.BR_VISUAL_RECORDED === "yes"
+    ) {
+      await pane
+        .getByRole("button", { name: "Build from recorded links", exact: true })
+        .click();
+      await pane
+        .getByRole("heading", {
+          name: "Recorded feature dependencies",
+          exact: true,
+        })
+        .waitFor();
+      await pane
+        .getByText(
+          "No dependency links are recorded between these requirements.",
+          { exact: true },
+        )
+        .waitFor();
+      await page.close();
+      console.log("Recorded dependency diagram and empty-link state passed");
+      continue;
+    }
     page.once("dialog", (dialog) => dialog.accept());
     const pending = page.waitForResponse(
       (r) => r.url().endsWith("/api/visualscope"),

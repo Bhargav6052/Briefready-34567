@@ -48,3 +48,33 @@ export function validateVisual(raw: unknown, allowed: Set<string>) {
     throw Error("Invalid visual references.");
   return graph;
 }
+
+export function recordedDependencyGraph(
+  requirements: { id: string; text: string; quote: string; needs?: string[] }[],
+): VisualGraph {
+  const nodes = requirements.map((r, i) => ({
+    id: "requirement-" + i,
+    label: r.text.slice(0, 100),
+    description: r.quote.slice(0, 500),
+    requirements: [r.id],
+    blocks: [],
+  }));
+  const nodeIds = new Map(requirements.map((r, i) => [r.id, nodes[i].id]));
+  const edges = requirements.flatMap((r) =>
+    [...new Set(r.needs ?? [])].flatMap((upstream) => {
+      const from = nodeIds.get(upstream),
+        to = nodeIds.get(r.id);
+      return from && to && from !== to
+        ? [{ from, to, label: "Required by" }]
+        : [];
+    }),
+  );
+  if (edges.length > 40)
+    throw Error(
+      "Select fewer requirements to keep the diagram under 40 connections.",
+    );
+  return validateVisual(
+    { title: "Recorded feature dependencies", nodes, edges },
+    new Set(nodeIds.keys()),
+  );
+}

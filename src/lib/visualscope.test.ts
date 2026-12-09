@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { validateVisual } from "./visualscope";
+import { recordedDependencyGraph, validateVisual } from "./visualscope";
 const id = crypto.randomUUID();
 const node = {
   id: "catalogue",
@@ -20,4 +20,22 @@ it("checks node IDs, relationships and original requirement membership", () => {
     { ...graph, nodes: [{ ...node, requirements: [crypto.randomUUID()] }] },
   ])
     expect(() => validateVisual(candidate, new Set([id]))).toThrow();
+});
+
+it("renders only actual dependencies between selected requirements", () => {
+  const dependency = crypto.randomUUID(),
+    other = crypto.randomUUID();
+  const graph = recordedDependencyGraph([
+    {
+      id,
+      text: "Analytics",
+      quote: "Show analytics",
+      needs: [dependency, dependency, other],
+    },
+    { id: dependency, text: "Import", quote: "Import data" },
+  ]);
+  expect(graph.nodes.map((n) => n.requirements)).toEqual([[id], [dependency]]);
+  expect(graph.edges).toEqual([
+    { from: "requirement-1", to: "requirement-0", label: "Required by" },
+  ]);
 });

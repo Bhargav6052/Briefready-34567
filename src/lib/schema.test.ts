@@ -32,5 +32,8 @@ grant execute on function public.br_command(text,jsonb) to authenticated;
 `;
   const path = "supabase/migrations/20261208071933_briefready_contract.sql";
 
-  expect(readFileSync(path, "utf8")).toBe(sql);
+  // Git may check SQL out with CRLF on Windows; the contract is identical.
+  expect(readFileSync(path, "utf8").replace(/\r\n/g, "\n")).toBe(
+    sql.replace(/\r\n/g, "\n"),
+  );
 });

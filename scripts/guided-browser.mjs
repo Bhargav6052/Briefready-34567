@@ -145,7 +145,7 @@ try {
   assert.ok(
     exported.includes("Guided catalogue QA") &&
       exported.includes("Optional launch colour?") &&
-      exported === clipboard,
+      exported.replace(/\r\n/g, "\n") === clipboard.replace(/\r\n/g, "\n"),
   );
   await page.reload();
   await page

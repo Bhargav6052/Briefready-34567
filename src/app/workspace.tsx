@@ -49,7 +49,7 @@ export function Languages({
 }) {
   return (
     <label>
-      Preferred conversation language (planned)
+      Preferred conversation language
       <select value={value} onChange={(e) => change(e.target.value)}>
         {[
           "Automatic",
@@ -109,6 +109,7 @@ export default function Workspace({ section }: { section: string }) {
     [other, B] = useState(-1),
     [source, S] = useState(0),
     [filter, F] = useState(""),
+    [changedElsewhere, setChangedElsewhere] = useState(false),
     [criteriaRevision, refreshCriteria] = useState(0);
   const [cloud, C] = useState(false),
     [remote, D] = useState<Detail>(),
@@ -137,6 +138,40 @@ export default function Workspace({ section }: { section: string }) {
         .catch((e) => say(e.message));
     return stop;
   }, [section]);
+  useEffect(() => {
+    if (!data || !["workspace", "projects"].includes(section)) return;
+    let active = true,
+      checking = false;
+    const check = async () => {
+      if (busy || checking || document.visibilityState === "hidden") return;
+      checking = true;
+      try {
+        const revision =
+          cloud && remote
+            ? detail.parse(await call("get", { id: remote.project.id }))
+                .revision
+            : (await transaction()).revision;
+        if (active && revision > data.revision) setChangedElsewhere(true);
+      } catch {
+        // Offline checks never replace local edits or claim a successful sync.
+      } finally {
+        checking = false;
+      }
+    };
+    const timer = window.setInterval(() => void check(), 15000);
+    window.addEventListener("focus", check);
+    const channel =
+      !cloud && typeof BroadcastChannel !== "undefined"
+        ? new BroadcastChannel("briefready-drafts")
+        : undefined;
+    if (channel) channel.onmessage = () => void check();
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", check);
+      channel?.close();
+    };
+  }, [cloud, remote?.project.id, data, section, busy]);
   function accept(d: Detail) {
     D(d);
     const current = d.project;
@@ -167,6 +202,10 @@ export default function Workspace({ section }: { section: string }) {
   }
   async function apply(op: Op, b: object, go?: string) {
     if (busy) return false;
+    if (changedElsewhere && op !== "get") {
+      say("Copy unsaved edits and load the latest changes before saving.");
+      return false;
+    }
     lock(true);
     try {
       const payload = {
@@ -216,16 +255,23 @@ export default function Workspace({ section }: { section: string }) {
       if (!project) return apply("delete", {}, "/account");
       return apply(remote ? "save" : "create", { id: project.id, project }, go);
     }
-    if (busy) return false;
+    if (busy || changedElsewhere) return false;
     lock(true);
     try {
       set(await transaction(next));
+      if (typeof BroadcastChannel !== "undefined") {
+        const channel = new BroadcastChannel("briefready-drafts");
+        channel.postMessage("changed");
+        channel.close();
+      }
       say("Saved in this browser.");
       if (go) location.assign(go);
       return true;
-    } catch {
+    } catch (e) {
       say(
-        "Could not save. Copy your edits, then reload to check for newer changes or storage limits.",
+        e instanceof Error
+          ? e.message
+          : "Could not save. Copy your edits, then reload to check for newer changes or storage limits.",
       );
       return false;
     } finally {
@@ -244,20 +290,31 @@ export default function Workspace({ section }: { section: string }) {
     </div>
   );
   const bar = (
-    <div className="row">
-      {cloud ? (
-        <>
-          <Link href="/account">Account projects</Link> · {remote?.role}{" "}
-          {remote?.archived ? "· Archived" : ""}
-        </>
-      ) : (
-        <>
-          <Link href="/projects">My projects</Link> / Guest · This browser only{" "}
-          <Link href="/settings">Settings</Link>{" "}
-          <Link href="/account">Account projects</Link>
-        </>
+    <>
+      <div className="row">
+        {cloud ? (
+          <>
+            <Link href="/account">Account projects</Link> · {remote?.role}{" "}
+            {remote?.archived ? "· Archived" : ""}
+          </>
+        ) : (
+          <>
+            <Link href="/projects">My projects</Link> / Guest · This browser
+            only <Link href="/settings">Settings</Link>{" "}
+            <Link href="/account">Account projects</Link>
+          </>
+        )}
+      </div>
+      {changedElsewhere && (
+        <aside className="sync-notice" role="status">
+          <p>
+            Newer changes are available. Copy any unsaved edits before loading
+            them. Saving is paused to protect both versions.
+          </p>
+          <button onClick={() => location.reload()}>Load latest changes</button>
+        </aside>
       )}
-    </div>
+    </>
   );
   if (section === "new")
     return (
@@ -435,8 +492,9 @@ export default function Workspace({ section }: { section: string }) {
           key={p.id}
           project={p}
           detail={remote}
-          busy={busy}
+          busy={busy || changedElsewhere}
           status={msg}
+          language={data.language}
           save={update}
           apply={apply}
           advanced={(view) => link(p.id, view)}

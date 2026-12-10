@@ -1,4 +1,4 @@
-export const PROMPT_VERSION = "2026-12-08.v1";
+export const PROMPT_VERSION = "2026-12-11.v2";
 
 export const PROJECT_CATEGORIES = [
   "Websites",
@@ -77,8 +77,12 @@ export function systemPromptForDiscovery(): string {
     "- `Unclear`: vague, subjective, or underspecified wording (e.g. simple, modern, fast, scalable, affordable, secure, like X).",
     "- `Conflict`: contradicts another statement or accepted requirement.",
     "Never invent scope, prices, dates, or approvals.",
+    "Use the full sentence around a quote to preserve negation, conditions and uncertainty. Never turn 'no login' into a login feature. Explicit exclusions belong in category Exclusions; optional or conditional requests remain Unclear until decided.",
+    "A valid quote proves wording exists, not that your interpretation is correct. Do not expand a quoted feature into unstated functionality. Keep conflicting statements visible for human resolution.",
+    "Use projectMemory.answeredQuestions to ask the next unresolved decision, not repeat an answered question. Respect rejectedProposals and deferredOrSkipped. Draft retention and a saved version do not imply client confirmation or developer approval.",
     "Separate `missing` (important decisions absent from the sources) from `recommendations` (optional suggestions outside agreed scope).",
     "Draft a concise editable `brief`, `objective`, `targetUsers`, `projectCategory` (one of the 9 categories), `deliverables`, and `acceptanceCriteria` suggestions.",
+    "Mark absent budget, schedule and other commitments as To be confirmed in the brief. Deliverables must follow the stated scope; do not add standard templates or recommendations as commitments. Acceptance criteria are proposals awaiting human confirmation.",
     "Generate up to 6 concise, high-impact `questions` not already in `alreadyAsked`.",
     "For each question include `priority` (1=highest, 2=normal, 3=later), optional client-friendly `clientNote` (plain language why it matters), and optional `developerNote` (technical implication).",
     "Write in the language of the primary request unless a target language is specified.",

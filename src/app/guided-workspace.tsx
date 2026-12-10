@@ -4,10 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { grounded, type AnalysisResult } from "../lib/intelligence";
 import {
   analysisDraft,
+  analysisRequest,
+  analysisFingerprint,
   isBlockingQuestion,
   latestMatchingSnapshot,
 } from "../lib/guided";
-import { brief, type Project, type Item } from "../lib/project";
+import { brief, categories, type Project, type Item } from "../lib/project";
+import { briefDocument, downloadDocument } from "../lib/exports";
 import type { Detail, Op } from "../lib/contracts";
 import { Controls } from "./cloud";
 import { Alignment } from "./alignment";
@@ -25,6 +28,7 @@ type Props = {
   detail?: Detail;
   busy: boolean;
   status: string;
+  language?: string;
   save: (patch: Partial<Project>) => Promise<boolean>;
   apply: (op: Op, payload: object) => Promise<boolean>;
   advanced: (view: string) => string;
@@ -36,6 +40,7 @@ export function GuidedWorkspace({
   detail,
   busy,
   status,
+  language = "Automatic",
   save,
   apply,
   advanced,
@@ -53,10 +58,14 @@ export function GuidedWorkspace({
     [notice, N] = useState(""),
     [analyzing, A] = useState(false),
     [retryAt, setRetryAt] = useState(0),
+    [generatedFrom, setGeneratedFrom] = useState(""),
+    [editing, setEditing] = useState<string>(),
     [activeRequirement, R] = useState<string>();
   const started = useRef(false),
     inFlight = useRef(false);
   const projectId = project.id;
+  const staleAnalysis =
+    !!generated && generatedFrom !== analysisFingerprint(project);
   function S(stage: Stage) {
     const url = new URL(location.href);
     url.searchParams.set("stage", stage);
@@ -97,9 +106,9 @@ export function GuidedWorkspace({
     !current.some(
       (i) => i.status === "Accepted" && i.category !== "Exclusions",
     );
-  async function analyze() {
+  async function analyze(refresh = false) {
     if (inFlight.current || retryAt > Date.now()) return;
-    if (generated) {
+    if (generated && !refresh && !staleAnalysis) {
       S("Clarify");
       return;
     }
@@ -108,18 +117,15 @@ export function GuidedWorkspace({
     A(true);
     N("Reading the request and checking its wording…");
     try {
-      const questions = project.questions.map((q) => q.text).slice(0, 100);
+      const input = analysisRequest(project, language);
+      const questions = input.questions;
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "BriefReady-Request-ID": crypto.randomUUID(),
         },
-        body: JSON.stringify({
-          consent: true,
-          sources: project.sources,
-          questions,
-        }),
+        body: JSON.stringify(input),
         signal: AbortSignal.timeout(65_000),
       });
       const raw = await response.json();
@@ -134,6 +140,7 @@ export function GuidedWorkspace({
         Object.entries(raw).filter(([key]) => key !== "_meta"),
       );
       G(grounded(payload, project.sources, questions));
+      setGeneratedFrom(analysisFingerprint(project));
       S("Clarify");
       N("Draft ready to review.");
     } catch (e) {
@@ -188,6 +195,11 @@ export function GuidedWorkspace({
   const briefText = brief(project, !!detail);
   return (
     <div className="guided">
+      <p className="muted">
+        {(detail ? detail.role === "client" : project.mode === "Client")
+          ? "Client workspace · answer questions and confirm your intent. Developer feasibility is reviewed separately."
+          : "Developer workspace · review evidence, clarify scope and assess feasibility. Client intent is confirmed separately."}
+      </p>
       <nav aria-label="Project stages" className="guided-stages">
         {stages.map((name) => (
           <button
@@ -224,7 +236,7 @@ export function GuidedWorkspace({
                   </p>
                   <button
                     disabled={analyzing || busy || retryAt > 0}
-                    onClick={analyze}
+                    onClick={() => analyze()}
                   >
                     {generated ? "View suggested brief" : "Analyze request"}
                   </button>
@@ -296,7 +308,7 @@ export function GuidedWorkspace({
                   )}
                   {canEdit && (
                     <button
-                      disabled={busy}
+                      disabled={busy || staleAnalysis}
                       onClick={async () => {
                         if (await save(analysisDraft(project, generated))) {
                           G(undefined);
@@ -306,6 +318,12 @@ export function GuidedWorkspace({
                     >
                       Add suggestions to draft
                     </button>
+                  )}
+                  {staleAnalysis && (
+                    <p role="status">
+                      The request or its answers changed. Analyze the latest
+                      context before adding these suggestions.
+                    </p>
                   )}
                 </article>
               )}
@@ -383,8 +401,10 @@ export function GuidedWorkspace({
                             },
                           ],
                         })
-                      )
+                      ) {
                         form.reset();
+                        N("Question added.");
+                      }
                     }}
                   >
                     <label>
@@ -402,19 +422,71 @@ export function GuidedWorkspace({
                   </form>
                 </details>
               )}
-              <details>
-                <summary>Speak instead of typing</summary>
-                <LiveVoice
-                  project={project}
-                  language="Automatic"
-                  save={(text) => {
-                    if (questions.length && canAnswer)
-                      return void answer(questions[0], text);
-                    if (canEdit)
-                      void save({ sources: [...project.sources, text] });
-                  }}
-                />
-              </details>
+              {canEdit && project.sources.length > 0 && (
+                <>
+                  <p className="muted">
+                    Analyze latest answers sends your saved sources and answers
+                    to Google Gemini. You can continue editing manually.
+                  </p>
+                  <button
+                    disabled={busy || analyzing || retryAt > 0}
+                    onClick={() => analyze(true)}
+                  >
+                    Analyze latest answers
+                  </button>
+                </>
+              )}
+              {project.questions.some(
+                (q) =>
+                  q.answer || q.status === "Skipped" || q.status === "Deferred",
+              ) && (
+                <details>
+                  <summary>Answers and deferred decisions</summary>
+                  {project.questions
+                    .filter(
+                      (q) =>
+                        q.answer ||
+                        q.status === "Skipped" ||
+                        q.status === "Deferred",
+                    )
+                    .map((q) => (
+                      <article key={q.text}>
+                        <h3>{q.text}</h3>
+                        <p>{q.answer || "To be confirmed"}</p>
+                        {!q.answer && canEdit && (
+                          <button
+                            disabled={busy}
+                            onClick={() =>
+                              save({
+                                questions: project.questions.map((x) =>
+                                  x === q ? { ...x, status: "Open" } : x,
+                                ),
+                              })
+                            }
+                          >
+                            Reopen question
+                          </button>
+                        )}
+                      </article>
+                    ))}
+                </details>
+              )}
+              {canAnswer && (
+                <details>
+                  <summary>Speak instead of typing</summary>
+                  <LiveVoice
+                    key={questions[0]?.text || "source"}
+                    project={project}
+                    language={language}
+                    save={(text) => {
+                      if (questions.length && canAnswer)
+                        return void answer(questions[0], text);
+                      if (canEdit)
+                        void save({ sources: [...project.sources, text] });
+                    }}
+                  />
+                </details>
+              )}
               {detail && canEdit && (
                 <details>
                   <summary>Invite a client or review their answers</summary>
@@ -496,7 +568,21 @@ export function GuidedWorkspace({
                           ? "Unclear"
                           : "Suggested"}
                   </p>
-                  {i.quote && <blockquote>{i.quote}</blockquote>}
+                  <small>
+                    {i.category} · Client intent{" "}
+                    {i.client ? "confirmed" : "pending"} · Developer feasibility{" "}
+                    {i.developer ? "approved" : "pending"}
+                  </small>
+                  {i.quote && (
+                    <blockquote>
+                      {i.quote}
+                      <br />
+                      <small>Source {i.source + 1} · exact quotation</small>
+                    </blockquote>
+                  )}
+                  {!i.quote && (
+                    <small>Manually authored · no source quotation</small>
+                  )}
                   {canEdit && i.status !== "Accepted" && (
                     <button
                       disabled={busy}
@@ -514,17 +600,9 @@ export function GuidedWorkspace({
                     <>
                       <button
                         disabled={busy}
-                        onClick={() => {
-                          const value = prompt(
-                            "Edit requirement wording",
-                            i.text,
-                          );
-                          if (value?.trim() && value.trim() !== i.text)
-                            void updateRequirement(i, {
-                              text: value.trim(),
-                              status: "Proposed",
-                            });
-                        }}
+                        onClick={() =>
+                          setEditing(editing === i.id ? undefined : i.id)
+                        }
                       >
                         Edit wording
                       </button>{" "}
@@ -537,6 +615,55 @@ export function GuidedWorkspace({
                         Leave out of scope
                       </button>
                     </>
+                  )}
+                  {canEdit && editing === i.id && (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const f = new FormData(e.currentTarget);
+                        const text = String(f.get("wording") || "").trim();
+                        const category = String(f.get("category"));
+                        if (
+                          text &&
+                          categories.includes(category) &&
+                          (await updateRequirement(i, {
+                            text,
+                            category,
+                            status: "Proposed",
+                          }))
+                        )
+                          setEditing(undefined);
+                      }}
+                    >
+                      <label>
+                        Requirement wording
+                        <textarea
+                          name="wording"
+                          defaultValue={i.text}
+                          required
+                          maxLength={1000}
+                        />
+                      </label>
+                      <label>
+                        Requirement category
+                        <select name="category" defaultValue={i.category}>
+                          {categories.map((c) => (
+                            <option key={c}>{c}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <p>
+                        Wording and category changes require a fresh review.
+                        Original evidence stays unchanged.
+                      </p>
+                      <button disabled={busy}>Save requirement</button>{" "}
+                      <button
+                        type="button"
+                        onClick={() => setEditing(undefined)}
+                      >
+                        Cancel edit
+                      </button>
+                    </form>
                   )}
                   {detail && (
                     <>
@@ -560,6 +687,138 @@ export function GuidedWorkspace({
                   )}
                 </article>
               ))}
+              {canEdit && (
+                <details>
+                  <summary>Add a requirement manually</summary>
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const form = e.currentTarget,
+                        f = new FormData(form);
+                      const text = String(f.get("text") || "").trim(),
+                        quote = String(f.get("quote") || "");
+                      const source = Number(f.get("source")),
+                        category = String(f.get("category"));
+                      if (
+                        !text ||
+                        !categories.includes(category) ||
+                        !project.sources[source] ||
+                        (quote &&
+                          (!quote.trim() ||
+                            !project.sources[source].includes(quote)))
+                      )
+                        return N(
+                          "Use an exact quotation from the selected source, or leave it empty for a manual proposal.",
+                        );
+                      if (
+                        await save({
+                          items: [
+                            ...project.items,
+                            {
+                              id: crypto.randomUUID(),
+                              text,
+                              category,
+                              source,
+                              quote,
+                              status: "Proposed",
+                              client: false,
+                              developer: false,
+                              block: false,
+                            },
+                          ],
+                        })
+                      ) {
+                        form.reset();
+                        N("Requirement added for review.");
+                      }
+                    }}
+                  >
+                    <label>
+                      New requirement
+                      <textarea name="text" required maxLength={1000} />
+                    </label>
+                    <label>
+                      Category
+                      <select name="category" defaultValue="Features">
+                        {categories.map((c) => (
+                          <option key={c}>{c}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Evidence source
+                      <select name="source">
+                        {project.sources.map((_, i) => (
+                          <option key={i} value={i}>
+                            Source {i + 1}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Exact quotation (optional)
+                      <textarea name="quote" maxLength={1500} />
+                    </label>
+                    <p>
+                      Unquoted wording is a manual proposal awaiting review.
+                    </p>
+                    <button disabled={busy}>Add requirement</button>
+                  </form>
+                </details>
+              )}
+              <details>
+                <summary>
+                  Deliverables checklist ·{" "}
+                  {project.tasks.filter((t) => t.done).length} of{" "}
+                  {project.tasks.length} complete
+                </summary>
+                <p>
+                  Working checklist. These checks do not approve scope or
+                  replace ReadyCheck evidence.
+                </p>
+                {project.tasks.map((task, index) => (
+                  <label key={index}>
+                    <input
+                      type="checkbox"
+                      checked={task.done}
+                      disabled={busy || !canEdit}
+                      onChange={(e) =>
+                        save({
+                          tasks: project.tasks.map((t, i) =>
+                            i === index ? { ...t, done: e.target.checked } : t,
+                          ),
+                        })
+                      }
+                    />
+                    {task.text}
+                  </label>
+                ))}
+                {canEdit && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const form = e.currentTarget;
+                      const text = String(
+                        new FormData(form).get("task") || "",
+                      ).trim();
+                      if (
+                        text &&
+                        !project.tasks.some((t) => t.text === text) &&
+                        (await save({
+                          tasks: [...project.tasks, { text, done: false }],
+                        }))
+                      )
+                        form.reset();
+                    }}
+                  >
+                    <label>
+                      Deliverable
+                      <textarea name="task" required maxLength={1000} />
+                    </label>
+                    <button disabled={busy}>Add deliverable</button>
+                  </form>
+                )}
+              </details>
               {canEdit && detail && match < 0 && (
                 <button
                   disabled={
@@ -638,6 +897,17 @@ export function GuidedWorkspace({
                 </button>
                 <button
                   onClick={() =>
+                    downloadDocument(
+                      briefDocument(project, !!detail),
+                      "project-brief.html",
+                      "text/html;charset=utf-8",
+                    )
+                  }
+                >
+                  Export printable document
+                </button>
+                <button
+                  onClick={() =>
                     navigator.clipboard.writeText(briefText).then(
                       () => N("Brief copied."),
                       () =>
@@ -648,6 +918,10 @@ export function GuidedWorkspace({
                   Copy brief
                 </button>
               </div>
+              <p className="muted">
+                The printable document includes source quotations and pending
+                decisions. Open it and use Print to save a PDF.
+              </p>
             </>
           )}
         </section>

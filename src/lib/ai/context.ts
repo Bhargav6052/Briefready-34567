@@ -32,24 +32,35 @@ const MAX_SINGLE_SOURCE_CHARS = 35_000;
 export function buildBoundedContext(input: BriefMemoryInput): BoundedContext {
   let remaining = MAX_TOTAL_SOURCE_CHARS;
   let redactionCount = 0;
-  const sourcesForModel: string[] = [];
-  const sourceOffsets: number[] = [];
+  const sourcesForModel: string[] = input.sources.map(
+    () => "[Truncated due to context budget]",
+  );
+  const sourceOffsets: number[] = input.sources.map((_, i) => i);
 
-  for (let i = 0; i < input.sources.length; i++) {
+  // Keep the original request, then prioritize the latest answers. Retain source indexes.
+  const order = input.sources.length
+    ? [
+        0,
+        ...input.sources
+          .slice(1)
+          .map((_, i) => i + 1)
+          .reverse(),
+      ]
+    : [];
+  for (const i of order) {
     const raw = input.sources[i] ?? "";
     const { sanitized, redactionCount: count } = redactSensitive(raw);
     redactionCount += count;
 
     if (remaining <= 0) {
-      sourcesForModel.push("[Truncated due to context budget]");
-      sourceOffsets.push(0);
       continue;
     }
     const sliceLimit = Math.min(MAX_SINGLE_SOURCE_CHARS, remaining);
     const bounded =
-      sanitized.length > sliceLimit ? sanitized.slice(0, sliceLimit) : sanitized;
-    sourcesForModel.push(bounded);
-    sourceOffsets.push(i);
+      sanitized.length > sliceLimit
+        ? sanitized.slice(0, sliceLimit)
+        : sanitized;
+    sourcesForModel[i] = bounded;
     remaining -= bounded.length;
   }
 

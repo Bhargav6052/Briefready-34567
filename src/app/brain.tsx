@@ -4,6 +4,7 @@ import { z } from "zod";
 import { PROJECT_CATEGORIES, type ProjectCategory } from "../lib/ai/prompts";
 import { analysis, grounded } from "../lib/intelligence";
 import type { Project } from "../lib/project";
+import { analysisRequest, analysisFingerprint } from "../lib/guided";
 
 interface AnalysisMeta {
   provider: string;
@@ -31,6 +32,7 @@ export function Brain({
   const [a, A] = useState<z.infer<typeof analysis>>(),
     [meta, setMeta] = useState<AnalysisMeta>(),
     [category, setCategory] = useState<ProjectCategory | "">(""),
+    [generatedFrom, setGeneratedFrom] = useState(""),
     [msg, M] = useState(""),
     [busy, B] = useState(false);
 
@@ -80,34 +82,8 @@ export function Brain({
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                  consent: true,
-                  sources: p.sources,
-                  questions,
+                  ...analysisRequest(p, language),
                   ...(category ? { projectCategory: category } : {}),
-                  ...(language !== "Automatic" ? { language } : {}),
-                  confirmedSummary: p.items
-                    .filter((i) => i.status === "Accepted")
-                    .map((i) => i.text)
-                    .slice(0, 30),
-                  unclearSummary: p.items
-                    .filter((i) => i.status === "Unclear")
-                    .map((i) => i.text)
-                    .slice(0, 20),
-                  rejectedSummary: p.items
-                    .filter((i) => i.status === "Rejected")
-                    .map((i) => i.text)
-                    .slice(0, 20),
-                  answeredQuestions: p.questions
-                    .filter((q) => q.answer)
-                    .map((q) => ({ text: q.text, answer: q.answer! }))
-                    .slice(-30),
-                  deferredOrSkipped: p.questions
-                    .filter(
-                      (q) => q.status === "Deferred" || q.status === "Skipped",
-                    )
-                    .map((q) => q.text)
-                    .slice(-20),
-                  approvedVersionCount: p.versions.length,
                 }),
               }),
               raw = await r.json();
@@ -120,6 +96,7 @@ export function Brain({
             };
             if (_meta) setMeta(_meta);
             A(grounded(payload, p.sources, questions));
+            setGeneratedFrom(analysisFingerprint(p));
             M(
               "Review these suggestions before adding them. No approvals have changed.",
             );
@@ -148,6 +125,12 @@ export function Brain({
       )}
       {a && (
         <>
+          {generatedFrom !== analysisFingerprint(p) && (
+            <p role="status">
+              The project context changed. Analyze it again before appending
+              these suggestions.
+            </p>
+          )}
           {(a.objective || a.targetUsers || a.projectCategory) && (
             <article>
               {a.projectCategory && (
@@ -249,6 +232,7 @@ export function Brain({
               Copy questions
             </button>
             <button
+              disabled={generatedFrom !== analysisFingerprint(p)}
               onClick={() =>
                 save({
                   notes: [

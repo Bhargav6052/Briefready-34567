@@ -7,6 +7,8 @@ import type { Project } from "../lib/project";
 import {
   visualKinds,
   recordedDependencyGraph,
+  recordedVisual,
+  visualRequirements,
   visualKind,
   visualGraph,
   validateVisual,
@@ -81,7 +83,8 @@ export function VisualScope({
   const canComment = !!d && !d.archived && d.role !== "reader";
   const canDecide =
     canComment && ["owner", "developer", "client"].includes(d.role);
-  const choices = p.items.filter((i) => i.status !== "Rejected");
+  const choices = visualRequirements(p.items, !!d);
+  const selectedChoices = choices.filter((i) => selected.includes(i.id));
   const itemName = (id: string) =>
     p.items.find((i) => i.id === id)?.text || "Historical requirement " + id;
   const id = p.id,
@@ -178,10 +181,14 @@ export function VisualScope({
             </select>
           </label>
           {!choices.length && (
-            <p>Add a requirement before creating a visual.</p>
+            <p>
+              Keep a clear requirement in the draft first. Shared projects also
+              need client intent confirmation. Blockers and exclusions cannot
+              generate a visual.
+            </p>
           )}
           <button
-            disabled={busy || !selected.length}
+            disabled={busy || !selectedChoices.length}
             onClick={() => {
               if (
                 !confirm(
@@ -213,7 +220,21 @@ export function VisualScope({
             Generate visual proposal
           </button>{" "}
           <button
-            disabled={busy || !selected.length}
+            disabled={busy || !selectedChoices.length}
+            onClick={() =>
+              run(async () => {
+                D(recordedVisual(kind, selectedChoices));
+                P(null);
+                M(
+                  "Local outline ready. Review the layout and add any missing relationships explicitly. No external AI request was made.",
+                );
+              })
+            }
+          >
+            Build from confirmed requirements
+          </button>{" "}
+          <button
+            disabled={busy || !selectedChoices.length}
             onClick={() => {
               D({
                 title: "New " + kind.toLowerCase(),
@@ -222,7 +243,7 @@ export function VisualScope({
                     id: "start",
                     label: "First step",
                     description: "",
-                    requirements: [selected[0]],
+                    requirements: [selectedChoices[0].id],
                     blocks: [],
                   },
                 ],

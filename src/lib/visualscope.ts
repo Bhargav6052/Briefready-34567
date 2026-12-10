@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Item } from "./project";
 export const visualKinds = [
   "Sitemap",
   "Screen hierarchy",
@@ -35,6 +36,39 @@ export const visualGraph = z.strictObject({
 });
 export type VisualGraph = z.infer<typeof visualGraph>;
 export type VisualKind = z.infer<typeof visualKind>;
+export function visualRequirements(items: Item[], cloud: boolean) {
+  return items.filter(
+    (i) =>
+      i.status === "Accepted" &&
+      !i.block &&
+      i.category !== "Exclusions" &&
+      (!cloud || i.client),
+  );
+}
+
+/** Local outlines reuse only recorded wording. Layout never creates new product scope. */
+export function recordedVisual(
+  kind: VisualKind,
+  requirements: Item[],
+): VisualGraph {
+  if (kind === "Feature dependency")
+    return recordedDependencyGraph(requirements);
+  const graph = {
+    title: kind + " · confirmed requirements outline",
+    nodes: requirements.map((r, index) => ({
+      id: "requirement-" + index,
+      label: r.text.slice(0, 100),
+      description:
+        r.quote.slice(0, 500) ||
+        "Manually authored requirement; no source quotation.",
+      requirements: [r.id],
+      blocks: kind === "Wireframe" ? [r.text.slice(0, 100)] : [],
+    })),
+    edges: [],
+  };
+  // Navigation, sequencing and dependencies remain absent until a person records them.
+  return validateVisual(graph, new Set(requirements.map((r) => r.id)));
+}
 export function validateVisual(raw: unknown, allowed: Set<string>) {
   const graph = visualGraph.parse(raw);
   const ids = new Set(graph.nodes.map((n) => n.id));

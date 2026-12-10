@@ -1,5 +1,9 @@
 # BriefReady · Live verification
 
+## Round 3 · core stabilization
+
+The development branch preserves the existing app and infrastructure. Guided discovery now shares adaptive memory with the advanced analyzer, rechecks evidence on import and blocks stale suggestions. Manual requirement/category editing, deliverable checks and complete status-aware text/printable exports are available in the three-stage flow. Visible project update checks protect concurrent edits. Voice failure recovery is bounded and VisualScope can build conservative local outlines from reviewed inputs. See [ROUND3_AUDIT.md](ROUND3_AUDIT.md) and [ROUND3_TEST_RESULTS.md](ROUND3_TEST_RESULTS.md); the historical live checks below are not new hosted verification.
+
 The existing Tokyo Supabase project is connected. Hosted migration history contains the platform, contract and interview migrations. Guest transfer and refresh, real email confirmation, real Gemini analysis and the hosted interview-to-evidence workflow passed. See TEST_RESULTS.md for exact coverage and LIMITATIONS.md for remaining acceptance work.
 
 ## Alignment refinement

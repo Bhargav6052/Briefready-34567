@@ -1,4 +1,12 @@
-# Milestone 3 implementation
+# Round 3 implementation notes
+
+The existing Next.js/Supabase architecture is retained. Guest transactions still reject stale revisions; a BroadcastChannel, focus checks and 15-second visible-page polling now notify an open workspace of newer revisions. Cloud projects use read-only revision polling on the same schedule. Notifications pause writes and offer an explicit reload, so unsaved form input is not automatically replaced. Database row locks and authorization remain the authority; no migration is needed. Offline polling failures do not claim successful synchronization. Concurrent text is not automatically merged.
+
+Guided and advanced discovery share bounded prior-answer/rejection memory. Saved snapshots are not counted as approvals. New answers receive context priority while retaining their source indexes. Analysis imports revalidate exact quotations; both analysis surfaces bind suggestions to their source/question/requirement state. Draft exports separate retained, proposed, blocked, excluded and rejected work from confirmed intent and feasibility. The escaped printable HTML document contains no external resource or executable script.
+
+Visual generation selects clear retained requirements; cloud inputs also require client intent confirmation. Provider-free outlines reuse recorded wording and dependencies and infer no navigation. Voice connection setup is bounded to 20 seconds, transcripts are capped at 15,000 characters, and failures preserve the text alternative. These changes do not establish live provider language quality or new hosted collaboration verification. See ROUND3_AUDIT.md and ROUND3_TEST_RESULTS.md.
+
+# Earlier Milestone 3 implementation
 
 The Next.js editor chooses IndexedDB for guests and explicitly selected account routes for cloud work. Guest writes use a local revision. Cloud writes carry a per-project revision and commit under a PostgreSQL row lock. The UI waits for the returned state. A lost response requires reopening the project to check the commit.
 

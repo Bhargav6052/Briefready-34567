@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cloud": "node scripts/cloud-browser.mjs",
-    "test:browser": "node scripts/browser.mjs"
+    "test:browser": "node scripts/browser.mjs",
+    "test:round3": "node scripts/round3-browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

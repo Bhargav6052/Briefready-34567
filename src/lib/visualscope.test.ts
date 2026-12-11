@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { recordedDependencyGraph, validateVisual } from "./visualscope";
+import {
+  recordedDependencyGraph,
+  recordedVisual,
+  visualRequirements,
+  visualKinds,
+  validateVisual,
+} from "./visualscope";
 const id = crypto.randomUUID();
 const node = {
   id: "catalogue",
@@ -39,3 +45,52 @@ it("renders only actual dependencies between selected requirements", () => {
     { from: "requirement-1", to: "requirement-0", label: "Required by" },
   ]);
 });
+
+it("excludes proposals, exclusions and blockers, and requires cloud client confirmation", () => {
+  const item = {
+    id,
+    text: "Catalogue",
+    category: "Features",
+    quote: "Catalogue",
+    source: 0,
+    status: "Accepted",
+    client: false,
+    developer: false,
+    block: false,
+  };
+  const items = [
+    item,
+    { ...item, id: "blocked", block: true },
+    { ...item, id: "excluded", category: "Exclusions" },
+    { ...item, id: "proposal", status: "Proposed" },
+  ];
+  expect(visualRequirements(items, false)).toEqual([item]);
+  expect(visualRequirements(items, true)).toEqual([]);
+  expect(visualRequirements([{ ...item, client: true }], true)).toHaveLength(1);
+});
+
+it.each(visualKinds)(
+  "builds a local %s outline without inventing screens or transitions",
+  (kind) => {
+    const items = [
+      {
+        id,
+        text: "Catalogue",
+        quote: "Catalogue",
+        category: "Features",
+        source: 0,
+        status: "Accepted",
+        client: true,
+        developer: false,
+        block: false,
+      },
+    ];
+    const before = structuredClone(items);
+    const visual = recordedVisual(kind, items);
+    expect(visual.nodes).toHaveLength(1);
+    expect(visual.nodes[0].requirements).toEqual([id]);
+    expect(visual.nodes[0].label).toBe("Catalogue");
+    expect(visual.edges).toEqual([]);
+    expect(items).toEqual(before);
+  },
+);

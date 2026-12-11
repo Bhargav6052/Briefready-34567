@@ -1,5 +1,7 @@
 # BriefReady · Clear before you build
 
+Round 3 development: see [repository audit and prioritized roadmap](ROUND3_AUDIT.md) and [test results and remaining release gates](ROUND3_TEST_RESULTS.md). Core access remains account-free. Run `pnpm test:round3` with a local server on port 3001 for deterministic guest and failure-recovery browser checks; its AI responses are test doubles.
+
 Guest work runs locally. The development workspace can connect to the existing dedicated BriefReady Supabase project. See PROGRESS.md and TEST_RESULTS.md for verified coverage.
 
 Use Node 24 and pnpm 11.25. Install with `pnpm install --frozen-lockfile` and start with `pnpm dev --hostname 127.0.0.1 --port 3001`. Open [guest projects](http://127.0.0.1:3001/projects) or [your account](http://127.0.0.1:3001/account). Use the same origin for saved guest data.

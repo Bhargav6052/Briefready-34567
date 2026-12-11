@@ -622,6 +622,15 @@ blockquote {
   background: #fcfaf5;
 }
 .guided-columns details { margin-block: .8rem; }
+.guided-stages button { flex: 1; transition: background .16s ease, border-color .16s ease; }
+.guided-columns > section > article { background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: 1.2rem; margin-block: 1rem; box-shadow: 0 4px 18px #26232006; }
+.guided-columns h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); margin-top: .5rem; }
+.guided-columns h4 { font-size: 1.1rem; margin-bottom: .5rem; }
+.guided-columns blockquote { margin-inline: 0; padding: .65rem 1rem; border-left: 3px solid var(--brain); background: var(--paper); }
+.guided-columns small, .muted { color: var(--muted); }
+.sync-notice { padding: 1rem 1.25rem; margin-block: 1rem; border: 1px solid var(--scope); border-radius: 12px; background: #fff6e9; }
+:focus-visible { outline: 3px solid var(--voice); outline-offset: 3px; }
+@media (min-width: 1100px) { .guided-columns aside { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; } }
 @media (max-width: 800px) {
   .guided-columns { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 }

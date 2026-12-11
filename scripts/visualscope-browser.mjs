@@ -59,6 +59,8 @@ try {
       .getByRole("button", { name: "Add proposal", exact: true })
       .click();
     await page.getByRole("heading", { name: source, exact: true }).waitFor();
+    await page.getByRole("button", { name: "Accepted", exact: true }).click();
+    await page.getByText("Saved in this browser.", { exact: true }).waitFor();
     await page
       .getByRole("navigation", { name: "Project", exact: true })
       .getByRole("link", { name: "BriefBrain", exact: true })

@@ -44,6 +44,15 @@ export function LiveVoice({
   useEffect(() => () => cleanup.current(), []);
   async function start() {
     if (
+      typeof window.AudioContext !== "function" ||
+      !navigator.mediaDevices?.getUserMedia
+    ) {
+      S(
+        "Voice is unavailable in this browser. Type your answer in the transcript box, then review and save it.",
+      );
+      return;
+    }
+    if (
       session ||
       !confirm(
         "Share microphone audio and the displayed project context with Google Gemini? Audio is not saved by BriefReady.",
@@ -55,7 +64,21 @@ export function LiveVoice({
     V(false);
     S("Connecting…");
 
-    const context = new AudioContext();
+    let context: AudioContext;
+    try {
+      context = new AudioContext();
+    } catch {
+      A(false);
+      S("Audio could not start. Continue in text using the transcript box.");
+      return;
+    }
+    const connectionTimer = window.setTimeout(() => {
+      cleanup.current();
+      A(false);
+      S(
+        "Voice connection timed out. Your transcript is preserved. Continue in text or reconnect.",
+      );
+    }, 20000);
     const timer = window.setTimeout(() => {
       cleanup.current();
       A(false);
@@ -77,6 +100,7 @@ export function LiveVoice({
       H(false);
       V(false);
       clearTimeout(timer);
+      clearTimeout(connectionTimer);
       socket?.close();
       stream?.getTracks().forEach((t) => t.stop());
       silence();
@@ -163,6 +187,7 @@ export function LiveVoice({
         V(capturing);
       };
       socket.onmessage = (e) => {
+        if (ended) return;
         let message;
         try {
           message = JSON.parse(
@@ -174,6 +199,7 @@ export function LiveVoice({
           return;
         }
         if (message.setupComplete) {
+          clearTimeout(connectionTimer);
           S(automatic ? "Listening" : "Ready to speak");
           H(true);
           input.connect(work);
@@ -183,17 +209,34 @@ export function LiveVoice({
         if (!content) return;
         if (content.interrupted) silence();
         if (content.outputTranscription?.text)
-          U((t) => t + content.outputTranscription.text);
+          U((t) => (t + content.outputTranscription.text).slice(0, 15000));
         if (content.inputTranscription?.text)
-          T((t) => t + content.inputTranscription.text);
+          T((t) => (t + content.inputTranscription.text).slice(0, 15000));
         for (const part of content.modelTurn?.parts || []) {
           if (!part.inlineData?.mimeType?.includes("audio/pcm")) continue;
-          const raw = atob(part.inlineData.data),
-            bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0)),
+          if (
+            typeof part.inlineData.data !== "string" ||
+            part.inlineData.data.length > 350000
+          )
+            continue;
+          let raw: string;
+          try {
+            raw = atob(part.inlineData.data);
+          } catch {
+            continue;
+          }
+          const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0)),
             view = new DataView(bytes.buffer);
           const rate = Number(
             part.inlineData.mimeType.match(/rate=(\d+)/)?.[1] || 24000,
           );
+          if (
+            !Number.isFinite(rate) ||
+            rate < 8000 ||
+            rate > 96000 ||
+            bytes.length < 2
+          )
+            continue;
           const buffer = context.createBuffer(
               1,
               Math.floor(bytes.length / 2),
@@ -310,6 +353,10 @@ export function LiveVoice({
           onChange={(e) => T(e.target.value)}
         />
       </label>
+      <p>
+        You can type here if voice is unavailable. Review the wording before
+        saving it as evidence; this does not approve requirements.
+      </p>
       <button
         disabled={session || !transcript.trim()}
         onClick={() => save(transcript.trim())}

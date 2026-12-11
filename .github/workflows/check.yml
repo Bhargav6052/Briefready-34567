@@ -18,3 +18,16 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm typecheck
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Guest workflow and failure recovery
+        env:
+          BR_BROWSER_CHANNEL: bundled
+        run: |
+          pnpm start --hostname 127.0.0.1 --port 3001 > /tmp/briefready-next.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent http://127.0.0.1:3001/api/health > /dev/null; then break; fi
+            sleep 1
+          done
+          pnpm test:round3

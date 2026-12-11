@@ -1,5 +1,7 @@
 # Current limitations
 
+Round 3 supersedes the core draft/export findings below: retained requirements now appear with pending approvals, adaptive guided analysis includes saved answers, and printable HTML is available. The current limits and actual local test coverage are in [ROUND3_TEST_RESULTS.md](ROUND3_TEST_RESULTS.md). New live speech quality and hosted collaboration remain unverified; guest visual drafts still require export.
+
 The workspace uses live Supabase and direct Gemini locally. Publication and password reset completion remain open. Independent hosted approvals and handoff passed. Email-bound review links require signed-in verified recipients. Anonymous interview submissions identify the bearer of the link only.
 
 Alignment flags wording differences for review. It does not infer agreement. Acceptance criteria are linked human-authored entries. ImpactLens follows recorded dependency links and cannot infer missing dependencies or estimate cost. The ledger search covers the latest 200 entries. VisualScope renders editable structured proposals and persists their versions and feedback. Guest visual drafts require JSON export before leaving. Nodes link to requirements and connections inherit links through their endpoints. The visual editor uses a structured layout without drag-and-drop positioning.

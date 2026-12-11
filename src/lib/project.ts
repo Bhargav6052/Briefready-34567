@@ -55,30 +55,49 @@ export function changes(a: Item[], b: Item[]) {
   ].filter(Boolean);
 }
 export function brief(p: Project, cloud = false) {
+  const evidence = (x: Item) =>
+    x.quote
+      ? ` · Source ${x.source + 1}: “${x.quote}”`
+      : " · Manually authored; no source quotation";
+  const approval = (x: Item) =>
+    ` · Client intent: ${x.client ? "confirmed" : "pending"} · Developer feasibility: ${x.developer ? "approved" : "pending"}`;
   return [
     p.name,
     p.mode === "Client" ? "Client brief" : "Technical brief",
-    p.notes,
+    "Draft overview\n" + (p.notes || "To be confirmed"),
+    "Confirmed client intent (see individual feasibility status)",
     ...categories.map(
       (c) =>
         c +
         "\n" +
         (p.items
           .filter(
-            (x) => x.category === c && x.status === "Accepted" && x.client,
-          )
-          .map(
             (x) =>
-              x.text +
-              (p.mode === "Developer"
-                ? " · feasibility " +
-                  (x.developer ? "approved" : "pending") +
-                  " · " +
-                  (x.quote ? "“" + x.quote + "”" : "manual")
-                : ""),
+              x.category === c &&
+              x.status === "Accepted" &&
+              x.client &&
+              !x.block,
           )
+          .map((x) => x.text + approval(x) + evidence(x))
           .join("\n") || "To be confirmed"),
     ),
+    "Draft requirements retained for review (not an agreement)",
+    ...p.items
+      .filter((x) => x.status === "Accepted" && !x.client && !x.block)
+      .map((x) => `${x.category} · ${x.text}${approval(x)}${evidence(x)}`),
+    "Suggestions and unclear requirements (not agreed scope)",
+    ...p.items
+      .filter(
+        (x) => x.status !== "Rejected" && (x.status !== "Accepted" || x.block),
+      )
+      .map(
+        (x) =>
+          `${x.status}${x.block ? " · Blocker" : ""} · ${x.category} · ${x.text}${evidence(x)}`,
+      ),
+    "Rejected proposals (do not implement)",
+    ...p.items
+      .filter((x) => x.status === "Rejected")
+      .map((x) => `${x.category} · ${x.text}`),
     "Open decisions",
     ...p.questions.filter((q) => !q.answer).map((q) => q.text),
     ...p.items
@@ -88,8 +107,14 @@ export function brief(p: Project, cloud = false) {
           (!x.client || x.status !== "Accepted" || x.block),
       )
       .map((x) => (x.block ? "Blocker · " : "Review · ") + x.text),
-    "Deliverables",
+    "Working deliverables checklist (outside version approvals)",
     ...p.tasks.map((x) => (x.done ? "[x] " : "[ ] ") + x.text),
+    "Clarification record",
+    ...p.questions.map(
+      (q) => `${q.text}\n${q.answer || "To be confirmed"} · ${q.status}`,
+    ),
+    "Original source evidence",
+    ...p.sources.map((text, i) => `Source ${i + 1}\n${text}`),
     cloud
       ? "Version decisions cover saved requirements and notes. Check ScopeLock for approvers."
       : "Local review only. Confirm commitments with participants.",
@@ -127,7 +152,12 @@ export async function transaction(next?: Data) {
     };
     tx.onabort = () => {
       db.close();
-      reject(tx.error);
+      reject(
+        tx.error ||
+          new Error(
+            "This draft changed in another tab. Copy your edits and load the latest version.",
+          ),
+      );
     };
   });
 }
